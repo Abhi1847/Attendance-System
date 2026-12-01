@@ -374,7 +374,7 @@ export const AdminDashboard: React.FC = () => {
       <ConfirmationModal
         isOpen={modalAction === 'approve'}
         title="Approve Leave Request"
-        message={`Are you sure you want to approve ${selectedRequest?.employeeName}'s leave from ${selectedRequest?.startDate} to ${selectedRequest?.endDate} (${selectedRequest?.deductibleDays} deductible days)? Leave balance will be deducted automatically (current-year first, carry-forward second).`}
+        message={`Are you sure you want to approve ${selectedRequest?.employeeName}'s leave from ${selectedRequest?.startDate} to ${selectedRequest?.endDate} (${selectedRequest?.deductibleDays} deductible days)? Leave balance will be deducted automatically (current-year first, 15-year merged balance second).`}
         confirmLabel="Confirm Approval"
         variant="success"
         onConfirm={handleConfirmApproval}

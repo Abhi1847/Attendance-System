@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAppData } from '../../context/AppDataContext';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -26,7 +27,10 @@ import {
   KeyRound,
   CheckCircle,
   XCircle,
-  ExternalLink
+  ExternalLink,
+  MoreVertical,
+  Edit3,
+  Save
 } from 'lucide-react';
 import { Employee, EmployeeInvitation } from '../../types';
 import { getLeaveSummary } from '../../utils/leaveCalculations';
@@ -42,7 +46,8 @@ export const EmployeeManagementPage: React.FC = () => {
     inviteEmployee,
     passwordRequests,
     approvePasswordChange,
-    rejectPasswordChange
+    rejectPasswordChange,
+    updateEmployeeDetails
   } = useAppData();
   const { success, error } = useToast();
 
@@ -65,6 +70,66 @@ export const EmployeeManagementPage: React.FC = () => {
   const [tempPwdModalOpen, setTempPwdModalOpen] = useState(false);
   const [selectedPwdReqId, setSelectedPwdReqId] = useState<string | null>(null);
   const [tempPassword, setTempPassword] = useState('Welcome@123');
+
+  // Row "More" menu & Edit Employee Modal state
+  const [openMoreEmpId, setOpenMoreEmpId] = useState<string | null>(null);
+  const [moreMenuPos, setMoreMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [editEmployee, setEditEmployee] = useState<Employee | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editLlcName, setEditLlcName] = useState('');
+  const [editJobLocation, setEditJobLocation] = useState('');
+  const [editArea, setEditArea] = useState('');
+  const [editStatus, setEditStatus] = useState<'Active' | 'On Leave' | 'Terminated'>('Active');
+  const [editAnnualLeave, setEditAnnualLeave] = useState<number>(14);
+  const [editCarryForwardLeave, setEditCarryForwardLeave] = useState<number>(0);
+
+  const openEditModal = (emp: Employee) => {
+    setEditEmployee(emp);
+    setEditName(emp.name);
+    setEditEmail(emp.email);
+    setEditPhone(emp.phone);
+    setEditLlcName(emp.llcName || 'Acme Solutions LLC');
+    setEditJobLocation(emp.jobLocation || 'California, US');
+    setEditArea(emp.area || 'West Coast');
+    setEditStatus(emp.status);
+    setEditAnnualLeave(Math.max(14, emp.annualLeave || 14));
+    setEditCarryForwardLeave(emp.carryForwardLeave || 0);
+    setOpenMoreEmpId(null);
+    setMoreMenuPos(null);
+  };
+
+  const handleSaveEmployeeEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editEmployee) return;
+    if (Number(editAnnualLeave) < 14) {
+      error('14 days is the baseline minimum and cannot be set below 14.');
+      return;
+    }
+
+    const res = updateEmployeeDetails(editEmployee.id, {
+      name: editName,
+      email: editEmail,
+      phone: editPhone,
+      llcName: editLlcName,
+      jobLocation: editJobLocation,
+      area: editArea,
+      status: editStatus,
+      annualLeave: Number(editAnnualLeave),
+      carryForwardLeave: Number(editCarryForwardLeave)
+    });
+
+    if (res.success) {
+      success(res.message);
+      if (selectedEmployee && selectedEmployee.id === editEmployee.id && res.employee) {
+        setSelectedEmployee(res.employee);
+      }
+      setEditEmployee(null);
+    } else {
+      error(res.message);
+    }
+  };
 
   const llcList = ['All', ...Array.from(new Set(employees.map(e => e.llcName || 'Acme Solutions LLC')))];
 
@@ -270,7 +335,7 @@ export const EmployeeManagementPage: React.FC = () => {
                     <th className="px-5 py-3.5 text-center">Annual Leave</th>
                     <th className="px-5 py-3.5 text-center">Taken</th>
                     <th className="px-5 py-3.5 text-center">Remaining</th>
-                    <th className="px-5 py-3.5 text-center">Carry-Forward</th>
+                    <th className="px-5 py-3.5 text-center">Merged (15 Yrs)</th>
                     <th className="px-5 py-3.5 text-center">Attendance %</th>
                     <th className="px-5 py-3.5 text-center">Status</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
@@ -314,16 +379,29 @@ export const EmployeeManagementPage: React.FC = () => {
                       <td className="px-5 py-4 text-center">
                         <StatusBadge status={emp.status} />
                       </td>
-                      <td className="px-5 py-4 text-right">
+                      <td className="px-5 py-4 text-right whitespace-nowrap">
                         <button
-                          onClick={() => {
-                            setSelectedEmployee(emp);
-                            setActiveTab('overview');
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation();
+                            if (openMoreEmpId === emp.id) {
+                              setOpenMoreEmpId(null);
+                              setMoreMenuPos(null);
+                            } else {
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              const openUp = rect.bottom + 110 > window.innerHeight;
+                              setMoreMenuPos({
+                                top: openUp ? rect.top - 96 : rect.bottom + 6,
+                                left: Math.max(12, rect.right - 190)
+                              });
+                              setOpenMoreEmpId(emp.id);
+                            }
                           }}
-                          className="inline-flex items-center px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-xs border border-blue-200 transition"
+                          className="inline-flex items-center justify-center p-1.5 rounded-lg bg-gray-50 text-gray-600 hover:text-gray-900 hover:bg-gray-100 border border-gray-200 transition"
+                          title="Actions"
+                          aria-label="Actions"
                         >
-                          <Eye className="w-3.5 h-3.5 mr-1" />
-                          View Details
+                          <MoreVertical className="w-4 h-4" />
                         </button>
                       </td>
                     </tr>
@@ -594,23 +672,23 @@ export const EmployeeManagementPage: React.FC = () => {
                         <p className="text-xl font-bold text-blue-700 mt-1">{balanceSummary.annualAllocation}d</p>
                       </div>
                       <div className="p-3 bg-amber-50/50 rounded-xl border border-amber-100">
-                        <span className="text-[10px] text-gray-500 uppercase">Carry-Forward</span>
+                        <span className="text-[10px] text-gray-500 uppercase">Merged (15 Yrs)</span>
                         <p className="text-xl font-bold text-amber-700 mt-1">{balanceSummary.carryForwardAllocation}d</p>
                       </div>
                       <div className="p-3 bg-gray-50 rounded-xl border border-gray-200">
                         <span className="text-[10px] text-gray-500 uppercase">Total Taken</span>
                         <p className="text-xl font-bold text-gray-800 mt-1">{balanceSummary.totalTaken}d</p>
-                        <span className="text-[10px] text-gray-400">({balanceSummary.currentYearTaken} Curr / {balanceSummary.carryForwardTaken} C/F)</span>
+                        <span className="text-[10px] text-gray-400">({balanceSummary.currentYearTaken} Curr / {balanceSummary.carryForwardTaken} Merged)</span>
                       </div>
                       <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-100">
                         <span className="text-[10px] text-gray-500 uppercase">Total Remaining</span>
                         <p className="text-xl font-bold text-emerald-700 mt-1">{balanceSummary.totalRemaining}d</p>
-                        <span className="text-[10px] text-emerald-600 font-medium">({balanceSummary.currentYearRemaining} Curr / {balanceSummary.carryForwardRemaining} C/F)</span>
+                        <span className="text-[10px] text-emerald-600 font-medium">({balanceSummary.currentYearRemaining} Curr / {balanceSummary.carryForwardRemaining} Merged)</span>
                       </div>
                     </div>
 
                     <div className="p-3.5 bg-blue-50/50 rounded-xl border border-blue-200 text-xs text-blue-900 leading-relaxed">
-                      💡 <b>Consumption Rule Verified:</b> Employees consume their 14 annual days first. Carry-forward days are preserved and only deducted when current-year allocation reaches zero.
+                      💡 <b>Consumption Rule Verified:</b> Employees consume their annual allocation ({balanceSummary.annualAllocation} days, baseline min 14) first. Unused remaining days merge across years up to 15 years and are preserved until current-year allocation reaches zero.
                     </div>
                   </div>
                 )}
@@ -891,6 +969,223 @@ export const EmployeeManagementPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Three-Dot Action Menu rendered in document.body so parent transforms/overflow never clip or offset it */}
+      {openMoreEmpId &&
+        moreMenuPos &&
+        createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-[9998]"
+              onClick={() => {
+                setOpenMoreEmpId(null);
+                setMoreMenuPos(null);
+              }}
+            />
+            <div
+              style={{ top: moreMenuPos.top, left: moreMenuPos.left }}
+              className="fixed z-[9999] w-48 rounded-2xl bg-white border border-gray-200 shadow-2xl py-1.5 text-xs"
+            >
+              {(() => {
+                const targetEmp = employees.find(e => e.id === openMoreEmpId);
+                if (!targetEmp) return null;
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedEmployee(targetEmp);
+                        setActiveTab('overview');
+                        setOpenMoreEmpId(null);
+                        setMoreMenuPos(null);
+                      }}
+                      className="w-full px-3.5 py-2.5 text-left font-semibold text-gray-700 hover:bg-gray-50 flex items-center space-x-2 transition"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-gray-500" />
+                      <span>View Details</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(targetEmp)}
+                      className="w-full px-3.5 py-2.5 text-left font-semibold text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center space-x-2 transition"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Edit Detail &amp; Leave</span>
+                    </button>
+                  </>
+                );
+              })()}
+            </div>
+          </>,
+          document.body
+        )}
+
+      {/* Edit Employee Details & Leave Quota Modal */}
+      {editEmployee && (
+        <div className="fixed inset-0 z-50 overflow-y-auto">
+          <div className="flex min-h-full items-center justify-center p-4">
+            <div
+              className="fixed inset-0 bg-gray-950/60 backdrop-blur-xs transition-opacity"
+              onClick={() => setEditEmployee(null)}
+            />
+            <div className="relative w-full max-w-lg rounded-2xl bg-white text-left shadow-2xl transition-all border border-gray-100 p-6 z-10 animate-fade-in">
+              <div className="flex items-start justify-between pb-4 border-b border-gray-100">
+                <div className="flex items-center space-x-3">
+                  <img
+                    src={editEmployee.avatar}
+                    alt={editEmployee.name}
+                    className="w-11 h-11 rounded-xl object-cover border border-gray-200"
+                  />
+                  <div>
+                    <h3 className="text-base font-bold text-gray-900">Edit Employee Details</h3>
+                    <p className="text-[11px] text-gray-500 font-mono">{editEmployee.id} • {editEmployee.name}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditEmployee(null)}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveEmployeeEdit} className="mt-4 space-y-3.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={editName}
+                      onChange={e => setEditName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Email</label>
+                    <input
+                      type="email"
+                      required
+                      value={editEmail}
+                      onChange={e => setEditEmail(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Phone</label>
+                    <input
+                      type="text"
+                      value={editPhone}
+                      onChange={e => setEditPhone(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Status</label>
+                    <select
+                      value={editStatus}
+                      onChange={e => setEditStatus(e.target.value as 'Active' | 'On Leave' | 'Terminated')}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:border-blue-600"
+                    >
+                      <option value="Active">Active</option>
+                      <option value="On Leave">On Leave</option>
+                      <option value="Terminated">Terminated</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">LLC Name</label>
+                    <input
+                      type="text"
+                      value={editLlcName}
+                      onChange={e => setEditLlcName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Job Location</label>
+                    <input
+                      type="text"
+                      maxLength={15}
+                      value={editJobLocation}
+                      onChange={e => setEditJobLocation(e.target.value.slice(0, 15))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Area</label>
+                    <input
+                      type="text"
+                      value={editArea}
+                      onChange={e => setEditArea(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-bold text-blue-950 block mb-1">
+                        Annual Leave Quota (Min 14 Days)
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={14}
+                        max={365}
+                        value={editAnnualLeave}
+                        onChange={e => setEditAnnualLeave(Number(e.target.value))}
+                        className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white font-bold text-sm text-blue-700 focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-blue-950 block mb-1">
+                        Merged Leave Balance (15 Yrs)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={500}
+                        value={editCarryForwardLeave}
+                        onChange={e => setEditCarryForwardLeave(Number(e.target.value))}
+                        className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white font-bold text-sm text-indigo-700 focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-blue-800">
+                    14 days is the mandatory baseline minimum (cannot be set below 14). You can increase this specific employee&apos;s annual leave to 15, 20, or any higher number.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-end space-x-2 pt-3 border-t border-gray-100">
+                  <button
+                    type="button"
+                    onClick={() => setEditEmployee(null)}
+                    className="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 font-semibold hover:bg-gray-200 transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition shadow-sm"
+                  >
+                    <Save className="w-3.5 h-3.5 mr-1.5" />
+                    Save Changes
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>

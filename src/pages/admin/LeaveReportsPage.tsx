@@ -108,7 +108,7 @@ export const LeaveReportsPage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">Analytics & Leave Reports</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Aggregated workforce intelligence: employee balances, area-wise trends, and carry-forward utilization.
+            Aggregated workforce intelligence: employee balances, area-wise trends, and 15-year merged leave utilization.
           </p>
         </div>
 
@@ -127,7 +127,7 @@ export const LeaveReportsPage: React.FC = () => {
           { id: 'employee', label: 'Employee-wise Report' },
           { id: 'area', label: 'Area-wise Report' },
           { id: 'utilization', label: 'Leave Utilization Report' },
-          { id: 'carryForward', label: 'Carry-Forward Report' }
+          { id: 'carryForward', label: 'Merged Balance Report (15 Yrs)' }
         ].map(tab => (
           <button
             key={tab.id}
@@ -172,7 +172,7 @@ export const LeaveReportsPage: React.FC = () => {
                     <th className="px-5 py-3.5">Employee</th>
                     <th className="px-5 py-3.5">LLC Name</th>
                     <th className="px-5 py-3.5 text-center">Annual Allocation</th>
-                    <th className="px-5 py-3.5 text-center">Carry-Forward</th>
+                    <th className="px-5 py-3.5 text-center">Merged (15 Yrs)</th>
                     <th className="px-5 py-3.5 text-center">Taken</th>
                     <th className="px-5 py-3.5 text-center">Remaining</th>
                     <th className="px-5 py-3.5 text-center">Utilization</th>
@@ -220,20 +220,20 @@ export const LeaveReportsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Report 4: Carry Forward Report */}
+      {/* Report 4: Merged Leave Report (15 Years) */}
       {activeReportTab === 'carryForward' && (
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-xs">
-          <h3 className="text-base font-bold text-gray-900 mb-1">Carry-Forward Leave Status</h3>
-          <p className="text-xs text-gray-400 mb-4">Unused previous-year balances carried over into current cycle</p>
+          <h3 className="text-base font-bold text-gray-900 mb-1">Merged Remaining Leave Status (Up to 15 Years)</h3>
+          <p className="text-xs text-gray-400 mb-4">Unused remaining balances merged and accumulated across up to 15 years</p>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-gray-50/70 text-gray-600 font-semibold uppercase tracking-wider text-[11px] border-b border-gray-100">
                 <tr>
                   <th className="px-5 py-3.5">Employee</th>
-                  <th className="px-5 py-3.5 text-center">Carried Forward</th>
-                  <th className="px-5 py-3.5 text-center">Carry-Forward Consumed</th>
-                  <th className="px-5 py-3.5 text-center">Carry-Forward Remaining</th>
+                  <th className="px-5 py-3.5 text-center">Merged Pool (15 Yrs)</th>
+                  <th className="px-5 py-3.5 text-center">Merged Pool Consumed</th>
+                  <th className="px-5 py-3.5 text-center">Merged Pool Remaining</th>
                   <th className="px-5 py-3.5">Notes</th>
                 </tr>
               </thead>

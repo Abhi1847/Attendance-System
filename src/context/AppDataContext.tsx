@@ -37,6 +37,24 @@ interface AppDataContextType {
   approveLeave: (requestId: string, reviewerName?: string) => { success: boolean; message: string };
   rejectLeave: (requestId: string, reason: string, reviewerName?: string) => boolean;
   cancelLeave: (requestId: string) => boolean;
+  initiateCancelLeave: (requestId: string, employeeId: string, reason?: string) => { success: boolean; message: string };
+  approveLeaveCancellation: (requestId: string, reviewerName?: string) => { success: boolean; message: string };
+  rejectLeaveCancellation: (requestId: string, reason: string, reviewerName?: string) => boolean;
+  markPresentToday: (employeeId: string, employeeName: string) => AttendanceRecord;
+  updateEmployeeDetails: (
+    employeeId: string,
+    updates: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      llcName?: string;
+      jobLocation?: string;
+      area?: string;
+      status?: 'Active' | 'On Leave' | 'Terminated';
+      annualLeave: number;
+      carryForwardLeave?: number;
+    }
+  ) => { success: boolean; message: string; employee?: Employee };
   createLeaveRequest: (req: Omit<LeaveRequest, 'id' | 'status' | 'requestDate'>) => LeaveRequest;
   addDocument: (doc: Omit<DocumentItem, 'id' | 'uploadDate'>) => DocumentItem;
   deleteDocument: (id: string) => boolean;
@@ -106,6 +124,49 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const cancelLeave = (requestId: string) => {
     const res = LeaveService.cancelLeaveRequest(requestId);
+    loadAll();
+    return res;
+  };
+
+  const initiateCancelLeave = (requestId: string, employeeId: string, reason?: string) => {
+    const res = LeaveService.initiateCancelLeaveRequest(requestId, employeeId, reason);
+    loadAll();
+    return res;
+  };
+
+  const approveLeaveCancellation = (requestId: string, reviewerName: string = 'Admin') => {
+    const res = LeaveService.approveCancellationRequest(requestId, reviewerName);
+    loadAll();
+    return res;
+  };
+
+  const rejectLeaveCancellation = (requestId: string, reason: string, reviewerName: string = 'Admin') => {
+    const res = LeaveService.rejectCancellationRequest(requestId, reason, reviewerName);
+    loadAll();
+    return res;
+  };
+
+  const markPresentToday = (employeeId: string, employeeName: string) => {
+    const res = AttendanceService.markPresentToday(employeeId, employeeName);
+    loadAll();
+    return res;
+  };
+
+  const updateEmployeeDetails = (
+    employeeId: string,
+    updates: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      llcName?: string;
+      jobLocation?: string;
+      area?: string;
+      status?: 'Active' | 'On Leave' | 'Terminated';
+      annualLeave: number;
+      carryForwardLeave?: number;
+    }
+  ) => {
+    const res = EmployeeService.updateEmployeeDetails(employeeId, updates);
     loadAll();
     return res;
   };
@@ -194,6 +255,11 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         approveLeave,
         rejectLeave,
         cancelLeave,
+        initiateCancelLeave,
+        approveLeaveCancellation,
+        rejectLeaveCancellation,
+        markPresentToday,
+        updateEmployeeDetails,
         createLeaveRequest,
         addDocument,
         deleteDocument,

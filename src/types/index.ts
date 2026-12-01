@@ -11,11 +11,21 @@ export interface User {
   designation?: string;
 }
 
-export type LeaveType = 'Annual Leave' | 'Casual Leave' | 'Sick Leave' | 'Personal Leave' | 'Vacation' | 'Unpaid Leave';
+export type LeaveType = 'Vacation' | 'Unpaid';
 
 export type LeaveDurationType = 'Full Day';
 
-export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled' | 'Cancellation Requested';
+
+export interface LLCCoverageAssignment {
+  id: string;
+  llcName: string;
+  llcContact: string;
+  replacementEmployees: {
+    id?: string;
+    name: string;
+  }[];
+}
 
 export interface LeaveRequest {
   id: string;
@@ -39,14 +49,19 @@ export interface LeaveRequest {
   attachmentUrl?: string;
   attachmentSize?: string;
   attachmentType?: string;
+  llcCoverages?: LLCCoverageAssignment[];
+  deductedFromCurrentYear?: number;
+  deductedFromCarryForward?: number;
+  cancellationRequestedAt?: string;
+  cancellationReason?: string;
 }
 
 export interface LeaveBalance {
   employeeId: string;
-  annualAllocation: number;        // Default 14
+  annualAllocation: number;        // Baseline minimum 14
   currentYearTaken: number;        // Leaves deducted from current year
-  carryForwardAllocation: number;  // Previous year unused leave
-  carryForwardTaken: number;       // Leaves deducted from carry forward
+  carryForwardAllocation: number;  // Accumulated merged remaining leave (up to 15 years)
+  carryForwardTaken: number;       // Leaves deducted from merged carry-forward pool
   // Derived/computed:
   // currentYearRemaining = annualAllocation - currentYearTaken
   // carryForwardRemaining = carryForwardAllocation - carryForwardTaken
@@ -105,10 +120,11 @@ export interface DocumentItem {
 }
 
 export interface SystemSettings {
-  annualLeaveAllocation: number; // default 14
+  annualLeaveAllocation: number; // baseline 14
   weeklyOffDays: number[]; // 0 = Sunday, 1 = Monday, ..., 6 = Saturday (Default [0])
   carryForwardEnabled: boolean;
-  carryForwardExpiry: string; // 'None' or '3 Months' or '6 Months' or 'Year End'
+  carryForwardExpiry: string; // '15 Years' (merged remaining leave up to 15 years) or 'None'
+  carryForwardMergeYears?: number; // Default 15 years
   requireLeaveReason: boolean;
   autoApproveSickLeaveUnder2Days: boolean;
   allowPastDateRequests: boolean;

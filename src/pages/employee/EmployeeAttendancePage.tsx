@@ -4,6 +4,8 @@ import { useAppData } from '../../context/AppDataContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { formatDate } from '../../utils/dateUtils';
+import { formatLocalDate } from '../../utils/leaveCalculations';
+import { useToast } from '../../context/ToastContext';
 import {
   CalendarCheck,
   Search,
@@ -16,10 +18,14 @@ import {
 
 export const EmployeeAttendancePage: React.FC = () => {
   const { user } = useAuth();
-  const { attendance } = useAppData();
+  const { attendance, markPresentToday } = useAppData();
+  const { success } = useToast();
 
   const employeeId = user?.employeeId || 'EMP002';
   const myRecords = attendance.filter(a => a.employeeId === employeeId);
+  const todayStr = formatLocalDate(new Date());
+  const todayRecord = myRecords.find(a => a.date === todayStr);
+  const isPresentToday = todayRecord && (todayRecord.status === 'Present' || todayRecord.status === 'Late');
 
   const [filterMonth, setFilterMonth] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -40,11 +46,26 @@ export const EmployeeAttendancePage: React.FC = () => {
     <div className="space-y-6 animate-fade-in">
       <Breadcrumbs items={[{ label: 'Employee' }, { label: 'My Attendance' }]} />
 
-      <div>
-        <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">My Attendance Records</h2>
-        <p className="text-xs text-gray-500 mt-0.5">
-          View daily check-in timestamps, working durations, and attendance status logs.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">My Attendance Records</h2>
+          <p className="text-xs text-gray-500 mt-0.5">
+            View daily check-in timestamps, working durations, and attendance status logs.
+          </p>
+        </div>
+
+        {!isPresentToday && (
+          <button
+            onClick={() => {
+              const rec = markPresentToday(employeeId, user?.name || 'Employee');
+              success(`Checked in as Present at ${rec.checkIn}`);
+            }}
+            className="inline-flex items-center px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+          >
+            <CheckCircle2 className="w-4 h-4 mr-1.5" />
+            Mark Present Today
+          </button>
+        )}
       </div>
 
       {/* Metrics Row */}

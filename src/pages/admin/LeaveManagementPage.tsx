@@ -14,18 +14,21 @@ import {
   Search,
   Filter,
   Download,
-  AlertCircle
+  AlertCircle,
+  Building2,
+  Phone,
+  Users
 } from 'lucide-react';
 import { LeaveRequest } from '../../types';
 
 export const LeaveManagementPage: React.FC = () => {
-  const { leaveRequests, approveLeave, rejectLeave } = useAppData();
+  const { leaveRequests, approveLeave, rejectLeave, approveLeaveCancellation, rejectLeaveCancellation } = useAppData();
   const { success, error } = useToast();
 
   const [filterStatus, setFilterStatus] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRequest, setSelectedRequest] = useState<LeaveRequest | null>(null);
-  const [modalAction, setModalAction] = useState<'approve' | 'reject' | 'view' | null>(null);
+  const [modalAction, setModalAction] = useState<'approve' | 'reject' | 'approveCancel' | 'rejectCancel' | 'view' | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
 
   const filteredRequests = leaveRequests.filter(req => {
@@ -61,6 +64,31 @@ export const LeaveManagementPage: React.FC = () => {
     setRejectionReason('');
   };
 
+  const handleApproveCancellation = () => {
+    if (!selectedRequest) return;
+    const res = approveLeaveCancellation(selectedRequest.id, 'System Admin');
+    if (res.success) {
+      success(res.message);
+    } else {
+      error(res.message);
+    }
+    setModalAction(null);
+    setSelectedRequest(null);
+  };
+
+  const handleRejectCancellation = () => {
+    if (!selectedRequest) return;
+    const ok = rejectLeaveCancellation(selectedRequest.id, rejectionReason, 'System Admin');
+    if (ok) {
+      success(`Cancellation request for ${selectedRequest.id} declined; leave remains Approved.`);
+    } else {
+      error('Failed to decline cancellation request.');
+    }
+    setModalAction(null);
+    setSelectedRequest(null);
+    setRejectionReason('');
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       <Breadcrumbs items={[{ label: 'Admin' }, { label: 'Leave Requests' }]} />
@@ -87,14 +115,14 @@ export const LeaveManagementPage: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center space-x-2">
-          <span className="text-xs text-gray-500 font-medium">Status Filter:</span>
+        <div className="flex items-center space-x-2 overflow-x-auto">
+          <span className="text-xs text-gray-500 font-medium whitespace-nowrap">Status Filter:</span>
           <div className="flex space-x-1 bg-gray-100 p-1 rounded-xl text-xs font-semibold">
-            {['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'].map(st => (
+            {['All', 'Pending', 'Cancellation Requested', 'Approved', 'Rejected', 'Cancelled'].map(st => (
               <button
                 key={st}
                 onClick={() => setFilterStatus(st)}
-                className={`px-3 py-1.5 rounded-lg transition ${filterStatus === st
+                className={`px-3 py-1.5 rounded-lg transition whitespace-nowrap ${filterStatus === st
                   ? 'bg-white text-blue-700 shadow-xs'
                   : 'text-gray-500 hover:text-gray-900'
                   }`}
@@ -134,7 +162,12 @@ export const LeaveManagementPage: React.FC = () => {
                     </div>
                   </td>
                   <td className="px-5 py-4">
-                    <span className="font-medium text-gray-900">{req.leaveType}</span>
+                    <span className="font-medium text-gray-900 block">{req.leaveType}</span>
+                    {req.llcCoverages && req.llcCoverages.length > 0 && (
+                      <span className="text-[10px] text-blue-600 font-medium block mt-0.5">
+                        {req.llcCoverages.length} LLC(s) covered
+                      </span>
+                    )}
                   </td>
                   <td className="px-5 py-4 font-medium">{req.durationType || 'Full Day'}</td>
                   <td className="px-5 py-4 text-center font-semibold text-gray-700">{req.calendarDays}d</td>
@@ -200,6 +233,32 @@ export const LeaveManagementPage: React.FC = () => {
                         </button>
                       </>
                     )}
+                    {req.status === 'Cancellation Requested' && (
+                      <>
+                        <button
+                          onClick={() => {
+                            setSelectedRequest(req);
+                            setModalAction('approveCancel');
+                          }}
+                          className="inline-flex items-center px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-xs transition"
+                          title="Approve Cancellation & Refund Balance"
+                        >
+                          <Check className="w-3.5 h-3.5 mr-1" />
+                          Approve Cancel
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedRequest(req);
+                            setModalAction('rejectCancel');
+                          }}
+                          className="inline-flex items-center px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs border border-rose-200 transition"
+                          title="Decline Cancellation"
+                        >
+                          <X className="w-3.5 h-3.5 mr-1" />
+                          Decline
+                        </button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -260,6 +319,48 @@ export const LeaveManagementPage: React.FC = () => {
                   <p className="text-gray-700 mt-1 leading-relaxed">{selectedRequest.reason}</p>
                 </div>
 
+                {selectedRequest.llcCoverages && selectedRequest.llcCoverages.length > 0 && (
+                  <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-xl space-y-2">
+                    <span className="text-blue-900 uppercase text-[10px] font-bold flex items-center space-x-1">
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>LLC Coverage &amp; Replacement Employees</span>
+                    </span>
+                    <div className="space-y-2">
+                      {selectedRequest.llcCoverages.map((cov, idx) => (
+                        <div key={cov.id || idx} className="p-2.5 bg-white rounded-xl border border-blue-100 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-gray-900">{cov.llcName}</span>
+                            <span className="text-[11px] text-gray-500 flex items-center">
+                              <Phone className="w-3 h-3 mr-1 text-gray-400" />
+                              {cov.llcContact}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {cov.replacementEmployees.map((rep, rIdx) => (
+                              <span
+                                key={rIdx}
+                                className="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-semibold"
+                              >
+                                <Users className="w-2.5 h-2.5 mr-1" />
+                                {rep.name}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {selectedRequest.cancellationReason && (
+                  <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-indigo-900">
+                    <span className="text-indigo-700 uppercase text-[10px] font-semibold block">
+                      Same-Day Cancellation Request ({selectedRequest.cancellationRequestedAt})
+                    </span>
+                    <p className="mt-1">{selectedRequest.cancellationReason}</p>
+                  </div>
+                )}
+
                 {selectedRequest.rejectionReason && (
                   <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800">
                     <span className="text-rose-600 uppercase text-[10px] font-semibold block">Rejection Reason</span>
@@ -295,12 +396,46 @@ export const LeaveManagementPage: React.FC = () => {
       <ConfirmationModal
         isOpen={modalAction === 'approve'}
         title="Approve Leave Application"
-        message={`Confirm approval for ${selectedRequest?.employeeName} (${selectedRequest?.deductibleDays} deductible days)? This will immediately deduct leave balance using Current-Year balance first, then Carry-Forward.`}
+        message={`Confirm approval for ${selectedRequest?.employeeName} (${selectedRequest?.deductibleDays} deductible days)? This will immediately deduct leave balance using Current-Year balance first, then 15-Year Merged Balance.`}
         confirmLabel="Approve Leave"
         variant="success"
         onConfirm={handleApprove}
         onCancel={() => setModalAction(null)}
       />
+
+      <ConfirmationModal
+        isOpen={modalAction === 'approveCancel'}
+        title="Approve Same-Day Leave Cancellation"
+        message={`Approve cancellation request for ${selectedRequest?.employeeName} (#${selectedRequest?.id})? Any deducted leave days will be refunded back to their balance.`}
+        confirmLabel="Approve & Refund"
+        variant="success"
+        onConfirm={handleApproveCancellation}
+        onCancel={() => setModalAction(null)}
+      />
+
+      <ConfirmationModal
+        isOpen={modalAction === 'rejectCancel'}
+        title="Decline Leave Cancellation"
+        message={`Decline the cancellation request for ${selectedRequest?.employeeName}? The leave application will remain Approved.`}
+        confirmLabel="Decline Cancellation"
+        variant="danger"
+        onConfirm={handleRejectCancellation}
+        onCancel={() => {
+          setModalAction(null);
+          setRejectionReason('');
+        }}
+      >
+        <div className="mt-3">
+          <label className="text-xs font-semibold text-gray-700 block mb-1">Reason</label>
+          <textarea
+            value={rejectionReason}
+            onChange={e => setRejectionReason(e.target.value)}
+            rows={2}
+            placeholder="Reason for declining cancellation..."
+            className="w-full p-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-rose-500"
+          />
+        </div>
+      </ConfirmationModal>
 
       <ConfirmationModal
         isOpen={modalAction === 'reject'}

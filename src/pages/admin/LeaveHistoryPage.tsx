@@ -25,12 +25,12 @@ export const LeaveHistoryPage: React.FC = () => {
   const [selectedType, setSelectedType] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
 
-  const leaveTypes = ['All', 'Annual Leave', 'Casual Leave', 'Sick Leave', 'Personal Leave', 'Unpaid Leave'];
+  const leaveTypes = ['All', 'Vacation', 'Unpaid'];
 
   const filteredHistory = leaveRequests.filter(r => {
     const matchesSearch =
       r.employeeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.id.toLowerCase().includes(searchTerm.toLowerCase());
+      r.id.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = selectedType === 'All' || r.leaveType === selectedType;
     const matchesStatus = selectedStatus === 'All' || r.status === selectedStatus;
     return matchesSearch && matchesType && matchesStatus;
@@ -48,6 +48,9 @@ export const LeaveHistoryPage: React.FC = () => {
       WeeklyOffExcluded: r.weeklyOffDaysExcluded,
       Duration: r.durationType || 'Full Day',
       Status: r.status,
+      LLCCoverages: r.llcCoverages
+        ? r.llcCoverages.map(c => `${c.llcName} (${c.llcContact}): ${c.replacementEmployees.map(e => e.name).join(', ')}`).join(' | ')
+        : '',
       Reason: r.reason,
       RequestedOn: r.requestDate,
       ReviewedBy: r.reviewedBy || 'N/A',
@@ -114,6 +117,7 @@ export const LeaveHistoryPage: React.FC = () => {
             <option value="All">All Statuses</option>
             <option value="Approved">Approved</option>
             <option value="Pending">Pending</option>
+            <option value="Cancellation Requested">Cancellation Requested</option>
             <option value="Rejected">Rejected</option>
             <option value="Cancelled">Cancelled</option>
           </select>

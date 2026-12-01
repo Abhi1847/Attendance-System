@@ -20,7 +20,7 @@ import {
   INITIAL_ACTIVITY_LOGS
 } from '../../data/initialData';
 import { loadFromStorage, saveToStorage } from '../../utils/storageUtils';
-import { calculateDeductionConsumption } from '../../utils/leaveCalculations';
+import { calculateDeductionConsumption, parseLocalDate, formatLocalDate } from '../../utils/leaveCalculations';
 
 const KEYS = {
   CURRENT_USER: 'attendflow_current_user',
@@ -94,19 +94,34 @@ export const AuthService = {
 // 2. SettingsService
 export const SettingsService = {
   getSettings: (): SystemSettings => {
-    return loadFromStorage<SystemSettings>(KEYS.SETTINGS, INITIAL_SETTINGS);
+    const stored = loadFromStorage<SystemSettings>(KEYS.SETTINGS, INITIAL_SETTINGS);
+    if (stored.carryForwardMergeYears === undefined) {
+      const migrated: SystemSettings = {
+        ...stored,
+        carryForwardExpiry: '15 Years',
+        carryForwardMergeYears: 15
+      };
+      saveToStorage(KEYS.SETTINGS, migrated);
+      return migrated;
+    }
+    return stored;
   },
 
   updateSettings: (newSettings: SystemSettings): SystemSettings => {
-    saveToStorage(KEYS.SETTINGS, newSettings);
+    const normalized: SystemSettings = {
+      ...newSettings,
+      annualLeaveAllocation: Math.max(14, Number(newSettings.annualLeaveAllocation) || 14),
+      carryForwardMergeYears: newSettings.carryForwardMergeYears ?? 15
+    };
+    saveToStorage(KEYS.SETTINGS, normalized);
     ActivityService.logActivity({
       userName: 'Admin',
       userRole: 'admin',
       action: 'Updated Settings',
-      details: `Annual allocation: ${newSettings.annualLeaveAllocation} days, Weekly off: ${newSettings.weeklyOffDays.join(',')}`,
+      details: `Annual allocation: ${normalized.annualLeaveAllocation} days, Merged remaining leave window: ${normalized.carryForwardMergeYears} years`,
       type: 'system'
     });
-    return newSettings;
+    return normalized;
   },
 
   resetDemoData: (): void => {
@@ -156,6 +171,86 @@ export const EmployeeService = {
       employees[index] = updated;
       saveToStorage(KEYS.EMPLOYEES, employees);
     }
+  },
+
+  updateEmployeeDetails: (
+    employeeId: string,
+    updates: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      llcName?: string;
+      jobLocation?: string;
+      area?: string;
+      status?: 'Active' | 'On Leave' | 'Terminated';
+      annualLeave: number;
+      carryForwardLeave?: number;
+    }
+  ): { success: boolean; message: string; employee?: Employee } => {
+    if (updates.annualLeave < 14) {
+      return {
+        success: false,
+        message: 'Annual leave baseline is 14 days and cannot be set below 14.'
+      };
+    }
+
+    const employees = EmployeeService.getEmployees();
+    const idx = employees.findIndex(e => e.id === employeeId);
+    if (idx === -1) {
+      return { success: false, message: 'Employee not found.' };
+    }
+
+    const existing = employees[idx];
+    const balances = LeaveService.getAllBalances();
+    const bal = LeaveService.getBalanceByEmployeeId(employeeId);
+
+    const newAnnual = Math.max(14, Math.floor(updates.annualLeave));
+    const newCarryForward =
+      updates.carryForwardLeave !== undefined
+        ? Math.max(0, Math.floor(updates.carryForwardLeave))
+        : bal.carryForwardAllocation;
+
+    bal.annualAllocation = newAnnual;
+    bal.carryForwardAllocation = newCarryForward;
+    balances[employeeId] = bal;
+    saveToStorage(KEYS.LEAVE_BALANCES, balances);
+
+    const totalTaken = bal.currentYearTaken + bal.carryForwardTaken;
+    const totalRemaining =
+      Math.max(0, newAnnual - bal.currentYearTaken) +
+      Math.max(0, newCarryForward - bal.carryForwardTaken);
+
+    const updatedEmp: Employee = {
+      ...existing,
+      name: updates.name?.trim() || existing.name,
+      email: updates.email?.trim() || existing.email,
+      phone: updates.phone?.trim() || existing.phone,
+      llcName: updates.llcName?.trim() || existing.llcName,
+      jobLocation: updates.jobLocation?.trim() || existing.jobLocation,
+      area: updates.area?.trim() || existing.area,
+      status: updates.status || existing.status,
+      annualLeave: newAnnual,
+      carryForwardLeave: newCarryForward,
+      leaveTaken: totalTaken,
+      leaveRemaining: totalRemaining
+    };
+
+    employees[idx] = updatedEmp;
+    saveToStorage(KEYS.EMPLOYEES, employees);
+
+    ActivityService.logActivity({
+      userName: 'Admin',
+      userRole: 'admin',
+      action: 'Updated Employee Details',
+      details: `Updated ${updatedEmp.name} (${updatedEmp.id}) — Annual Leave set to ${newAnnual} days`,
+      type: 'employee'
+    });
+
+    return {
+      success: true,
+      message: `${updatedEmp.name}'s details updated (Annual Leave: ${newAnnual} days).`,
+      employee: updatedEmp
+    };
   }
 };
 
@@ -163,17 +258,27 @@ export const EmployeeService = {
 export const LeaveService = {
   getLeaveRequests: (): LeaveRequest[] => {
     const list = loadFromStorage<LeaveRequest[]>(KEYS.LEAVE_REQUESTS, INITIAL_LEAVE_REQUESTS);
-    // Sanitize any legacy half-day requests in user's localStorage
+    // Sanitize legacy half-day requests & legacy leave types in localStorage
     let modified = false;
     const sanitized = list.map(r => {
-      if ((r as any).durationType === 'Half Day' || (r as any).halfDaySession) {
-        modified = true;
-        const copy: any = { ...r, durationType: 'Full Day' };
+      let copy: any = { ...r };
+      let rowChanged = false;
+
+      if (copy.durationType === 'Half Day' || copy.halfDaySession) {
+        copy.durationType = 'Full Day';
         if (copy.deductibleDays === 0.5) copy.deductibleDays = 1;
         delete copy.halfDaySession;
-        return copy as LeaveRequest;
+        rowChanged = true;
       }
-      return r;
+
+      const rawType = String(copy.leaveType || '');
+      if (rawType !== 'Vacation' && rawType !== 'Unpaid') {
+        copy.leaveType = rawType.toLowerCase().includes('unpaid') ? 'Unpaid' : 'Vacation';
+        rowChanged = true;
+      }
+
+      if (rowChanged) modified = true;
+      return copy as LeaveRequest;
     });
     if (modified) {
       saveToStorage(KEYS.LEAVE_REQUESTS, sanitized);
@@ -263,10 +368,12 @@ export const LeaveService = {
     }
 
     // Unpaid leave doesn't consume balance
-    if (req.leaveType === 'Unpaid Leave') {
+    if (req.leaveType === 'Unpaid' || (req.leaveType as string) === 'Unpaid Leave') {
       req.status = 'Approved';
       req.reviewedBy = reviewerName;
       req.reviewDate = new Date().toISOString().split('T')[0];
+      req.deductedFromCurrentYear = 0;
+      req.deductedFromCarryForward = 0;
       requests[reqIndex] = req;
       saveToStorage(KEYS.LEAVE_REQUESTS, requests);
       AttendanceService.markLeaveAttendance(req.employeeId, req.employeeName, req.department, req.startDate, req.endDate, req.durationType);
@@ -295,6 +402,8 @@ export const LeaveService = {
     req.status = 'Approved';
     req.reviewedBy = reviewerName;
     req.reviewDate = new Date().toISOString().split('T')[0];
+    req.deductedFromCurrentYear = consumption.fromCurrentYear;
+    req.deductedFromCarryForward = consumption.fromCarryForward;
     requests[reqIndex] = req;
     saveToStorage(KEYS.LEAVE_REQUESTS, requests);
 
@@ -306,13 +415,13 @@ export const LeaveService = {
       userName: reviewerName,
       userRole: 'admin',
       action: 'Approved Leave Request',
-      details: `Approved ${req.deductibleDays} days for ${req.employeeName} (${consumption.fromCurrentYear} from Current Year, ${consumption.fromCarryForward} from Carry-Forward)`,
+      details: `Approved ${req.deductibleDays} days for ${req.employeeName} (${consumption.fromCurrentYear} from Current Year, ${consumption.fromCarryForward} from Merged Balance)`,
       type: 'leave'
     });
 
     return {
       success: true,
-      message: `Leave approved: Deducted ${consumption.fromCurrentYear} day(s) from Current-Year and ${consumption.fromCarryForward} day(s) from Carry-Forward.`
+      message: `Leave approved: Deducted ${consumption.fromCurrentYear} day(s) from Current-Year and ${consumption.fromCarryForward} day(s) from Merged Balance.`
     };
   },
 
@@ -361,6 +470,164 @@ export const LeaveService = {
     });
 
     return true;
+  },
+
+  initiateCancelLeaveRequest: (
+    requestId: string,
+    employeeId: string,
+    reason?: string
+  ): { success: boolean; message: string } => {
+    const requests = LeaveService.getLeaveRequests();
+    const reqIndex = requests.findIndex(r => r.id === requestId && r.employeeId === employeeId);
+    if (reqIndex === -1) {
+      return { success: false, message: 'Leave request not found.' };
+    }
+
+    const req = requests[reqIndex];
+    if (req.status !== 'Approved' && req.status !== 'Pending') {
+      return { success: false, message: `Cannot cancel a request with status "${req.status}".` };
+    }
+
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const todayStr = `${y}-${m}-${d}`;
+
+    if (todayStr < req.startDate || todayStr > req.endDate) {
+      return {
+        success: false,
+        message: 'Same-day cancellation is only available on a date covered by the leave.'
+      };
+    }
+
+    // Must be Present today
+    const attendance = AttendanceService.getAttendance();
+    const todayRecord = attendance.find(a => a.employeeId === employeeId && a.date === todayStr);
+    const isPresentToday = todayRecord && (todayRecord.status === 'Present' || todayRecord.status === 'Late');
+    if (!isPresentToday) {
+      return {
+        success: false,
+        message: 'You must be marked Present today to initiate a same-day leave cancellation.'
+      };
+    }
+
+    // Must be before or at 6:00 PM (18:00)
+    const hours = now.getHours();
+    const minutes = now.getMinutes();
+    if (hours > 18 || (hours === 18 && minutes > 0)) {
+      return {
+        success: false,
+        message: 'Same-day cancellation cutoff is 6:00 PM. Cancellation window has closed for today.'
+      };
+    }
+
+    if (req.status === 'Pending') {
+      req.status = 'Cancelled';
+      req.cancellationReason = reason || 'Employee present on same day; cancelled before 6:00 PM';
+      req.cancellationRequestedAt = `${todayStr} ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+      requests[reqIndex] = req;
+      saveToStorage(KEYS.LEAVE_REQUESTS, requests);
+
+      ActivityService.logActivity({
+        userName: req.employeeName,
+        userRole: 'employee',
+        action: 'Cancelled Leave Request',
+        details: `Cancelled same-day leave ${req.id} (Employee Present before 6:00 PM)`,
+        type: 'leave'
+      });
+
+      return { success: true, message: `Pending leave ${req.id} has been cancelled.` };
+    }
+
+    // Approved leave -> transition to Cancellation Requested for Admin review & balance refund
+    req.status = 'Cancellation Requested';
+    req.cancellationReason = reason || 'Employee is present on leave day; requested cancellation before 6:00 PM';
+    req.cancellationRequestedAt = `${todayStr} ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    requests[reqIndex] = req;
+    saveToStorage(KEYS.LEAVE_REQUESTS, requests);
+
+    ActivityService.logActivity({
+      userName: req.employeeName,
+      userRole: 'employee',
+      action: 'Initiated Leave Cancellation',
+      details: `Initiated cancel leave request for ${req.id} while Present today before 6:00 PM`,
+      type: 'leave'
+    });
+
+    return {
+      success: true,
+      message: `Cancellation request initiated for ${req.id}. Awaiting administrator approval to refund leave days.`
+    };
+  },
+
+  approveCancellationRequest: (requestId: string, reviewerName: string = 'Admin'): { success: boolean; message: string } => {
+    const requests = LeaveService.getLeaveRequests();
+    const reqIndex = requests.findIndex(r => r.id === requestId);
+    if (reqIndex === -1) return { success: false, message: 'Leave request not found.' };
+
+    const req = requests[reqIndex];
+    if (req.status !== 'Cancellation Requested') {
+      return { success: false, message: 'Request does not have a pending cancellation.' };
+    }
+
+    // Refund deducted leave days if paid vacation
+    if (req.leaveType !== 'Unpaid' && (req.leaveType as string) !== 'Unpaid Leave') {
+      const balances = LeaveService.getAllBalances();
+      const balance = LeaveService.getBalanceByEmployeeId(req.employeeId);
+      const fromCurr = req.deductedFromCurrentYear ?? req.deductibleDays;
+      const fromCF = req.deductedFromCarryForward ?? 0;
+
+      balance.currentYearTaken = Math.max(0, balance.currentYearTaken - fromCurr);
+      balance.carryForwardTaken = Math.max(0, balance.carryForwardTaken - fromCF);
+      balances[req.employeeId] = balance;
+      saveToStorage(KEYS.LEAVE_BALANCES, balances);
+    }
+
+    req.status = 'Cancelled';
+    req.reviewedBy = reviewerName;
+    req.reviewDate = new Date().toISOString().split('T')[0];
+    requests[reqIndex] = req;
+    saveToStorage(KEYS.LEAVE_REQUESTS, requests);
+
+    // Clear auto-marked 'On Leave' records for this range without touching 'Present'/'Late'
+    AttendanceService.clearLeaveAttendance(req.employeeId, req.startDate, req.endDate);
+
+    ActivityService.logActivity({
+      userName: reviewerName,
+      userRole: 'admin',
+      action: 'Approved Leave Cancellation',
+      details: `Approved cancellation for ${req.employeeName} (${req.id}) and refunded balance`,
+      type: 'leave'
+    });
+
+    return { success: true, message: `Leave cancellation approved for ${req.employeeName}; balance refunded.` };
+  },
+
+  rejectCancellationRequest: (requestId: string, reason: string, reviewerName: string = 'Admin'): boolean => {
+    const requests = LeaveService.getLeaveRequests();
+    const reqIndex = requests.findIndex(r => r.id === requestId);
+    if (reqIndex === -1) return false;
+
+    const req = requests[reqIndex];
+    if (req.status !== 'Cancellation Requested') return false;
+
+    req.status = 'Approved';
+    req.rejectionReason = reason || 'Same-day cancellation request declined by administrator.';
+    req.reviewedBy = reviewerName;
+    req.reviewDate = new Date().toISOString().split('T')[0];
+    requests[reqIndex] = req;
+    saveToStorage(KEYS.LEAVE_REQUESTS, requests);
+
+    ActivityService.logActivity({
+      userName: reviewerName,
+      userRole: 'admin',
+      action: 'Declined Leave Cancellation',
+      details: `Declined cancellation for ${req.employeeName} (${req.id})`,
+      type: 'leave'
+    });
+
+    return true;
   }
 };
 
@@ -397,8 +664,8 @@ export const AttendanceService = {
     durationType?: 'Full Day'
   ): void => {
     const attendance = AttendanceService.getAttendance();
-    const start = new Date(startDateStr);
-    const end = new Date(endDateStr);
+    const start = parseLocalDate(startDateStr);
+    const end = parseLocalDate(endDateStr);
     const settings = SettingsService.getSettings();
 
     const current = new Date(start);
@@ -406,12 +673,15 @@ export const AttendanceService = {
       const dayOfWeek = current.getDay();
       // Skip weekly off days
       if (!settings.weeklyOffDays.includes(dayOfWeek)) {
-        const y = current.getFullYear();
-        const m = String(current.getMonth() + 1).padStart(2, '0');
-        const d = String(current.getDate()).padStart(2, '0');
-        const dateStr = `${y}-${m}-${d}`;
+        const dateStr = formatLocalDate(current);
 
         const existingIdx = attendance.findIndex(a => a.employeeId === employeeId && a.date === dateStr);
+        // Do not overwrite if employee is already Present or Late on that day
+        if (existingIdx !== -1 && (attendance[existingIdx].status === 'Present' || attendance[existingIdx].status === 'Late')) {
+          current.setDate(current.getDate() + 1);
+          continue;
+        }
+
         const record: AttendanceRecord = {
           id: existingIdx !== -1 ? attendance[existingIdx].id : `ATT-${Date.now().toString().slice(-5)}`,
           employeeId,
@@ -435,6 +705,57 @@ export const AttendanceService = {
     }
 
     saveToStorage(KEYS.ATTENDANCE, attendance);
+  },
+
+  clearLeaveAttendance: (employeeId: string, startDateStr: string, endDateStr: string): void => {
+    const attendance = AttendanceService.getAttendance();
+    const filtered = attendance.filter(a => {
+      if (a.employeeId !== employeeId) return true;
+      if (a.date >= startDateStr && a.date <= endDateStr && a.status === 'On Leave') {
+        return false;
+      }
+      return true;
+    });
+    saveToStorage(KEYS.ATTENDANCE, filtered);
+  },
+
+  markPresentToday: (employeeId: string, employeeName: string): AttendanceRecord => {
+    const attendance = AttendanceService.getAttendance();
+    const now = new Date();
+    const todayStr = formatLocalDate(now);
+    const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    const emp = EmployeeService.getEmployeeById(employeeId);
+
+    const existingIdx = attendance.findIndex(a => a.employeeId === employeeId && a.date === todayStr);
+    const record: AttendanceRecord = {
+      id: existingIdx !== -1 ? attendance[existingIdx].id : `ATT-${Date.now().toString().slice(-5)}`,
+      employeeId,
+      employeeName,
+      department: emp?.department || 'Operations',
+      date: todayStr,
+      checkIn: existingIdx !== -1 && attendance[existingIdx].checkIn ? attendance[existingIdx].checkIn : timeStr,
+      checkOut: existingIdx !== -1 ? attendance[existingIdx].checkOut : undefined,
+      workingHours: existingIdx !== -1 ? attendance[existingIdx].workingHours : 'Active Shift',
+      status: 'Present',
+      notes: 'Checked in for duty'
+    };
+
+    if (existingIdx !== -1) {
+      attendance[existingIdx] = record;
+    } else {
+      attendance.unshift(record);
+    }
+    saveToStorage(KEYS.ATTENDANCE, attendance);
+
+    ActivityService.logActivity({
+      userName: employeeName,
+      userRole: 'employee',
+      action: 'Marked Present',
+      details: `Checked in at ${record.checkIn} on ${todayStr}`,
+      type: 'attendance'
+    });
+
+    return record;
   }
 };
 
@@ -556,6 +877,8 @@ export const InvitationService = {
 
     // 1. Create employee
     const employees = EmployeeService.getEmployees();
+    const settings = SettingsService.getSettings();
+    const baselineLeave = Math.max(14, settings.annualLeaveAllocation || 14);
     const empId = `EMP${String(employees.length + 1).padStart(3, '0')}`;
     const newEmployee: Employee = {
       id: empId,
@@ -567,10 +890,10 @@ export const InvitationService = {
       joiningDate: new Date().toISOString().split('T')[0],
       phone: customData?.phone || '+1 (555) 000-0000',
       status: 'Active',
-      annualLeave: 14,
+      annualLeave: baselineLeave,
       carryForwardLeave: 0,
       leaveTaken: 0,
-      leaveRemaining: 14,
+      leaveRemaining: baselineLeave,
       attendancePercentage: 100,
       llcName: inv.llcName,
       jobLocation: inv.jobLocation,
@@ -584,7 +907,7 @@ export const InvitationService = {
     const balances = LeaveService.getAllBalances();
     balances[empId] = {
       employeeId: empId,
-      annualAllocation: 14,
+      annualAllocation: baselineLeave,
       currentYearTaken: 0,
       carryForwardAllocation: 0,
       carryForwardTaken: 0

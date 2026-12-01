@@ -4,8 +4,9 @@ import { useAppData } from '../../context/AppDataContext';
 import { LeaveProgressBar } from '../../components/leave/LeaveProgressBar';
 import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { getLeaveSummary } from '../../utils/leaveCalculations';
+import { getLeaveSummary, formatLocalDate } from '../../utils/leaveCalculations';
 import { formatDate } from '../../utils/dateUtils';
+import { useToast } from '../../context/ToastContext';
 import {
   Calendar,
   Clock,
@@ -15,13 +16,15 @@ import {
   ArrowRight,
   Sparkles,
   AlertCircle,
-  Plus
+  Plus,
+  CheckCircle2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export const EmployeeDashboard: React.FC = () => {
   const { user } = useAuth();
-  const { leaveRequests, attendance, getEmployeeBalance } = useAppData();
+  const { leaveRequests, attendance, getEmployeeBalance, markPresentToday } = useAppData();
+  const { success } = useToast();
   const navigate = useNavigate();
 
   const employeeId = user?.employeeId || 'EMP002';
@@ -30,7 +33,7 @@ export const EmployeeDashboard: React.FC = () => {
 
   // Filter employee data
   const myRequests = leaveRequests.filter(r => r.employeeId === employeeId);
-  const myPendingRequests = myRequests.filter(r => r.status === 'Pending');
+  const myPendingRequests = myRequests.filter(r => r.status === 'Pending' || r.status === 'Cancellation Requested');
   const myAttendance = attendance.filter(a => a.employeeId === employeeId);
 
   // Calculate attendance summary
@@ -41,7 +44,14 @@ export const EmployeeDashboard: React.FC = () => {
   const attendanceRate = (((presentDays + lateDays) / totalLogged) * 100).toFixed(1);
 
   // Today's attendance
-  const todayRecord = myAttendance.find(a => a.date === '2026-11-13');
+  const todayStr = formatLocalDate(new Date());
+  const todayRecord = myAttendance.find(a => a.date === todayStr);
+  const isPresentToday = todayRecord && (todayRecord.status === 'Present' || todayRecord.status === 'Late');
+
+  const handleCheckInToday = () => {
+    const rec = markPresentToday(employeeId, user?.name || 'Employee');
+    success(`Marked Present for today at ${rec.checkIn}!`);
+  };
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -58,16 +68,25 @@ export const EmployeeDashboard: React.FC = () => {
           <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
             Employee ID: <span className="font-mono text-blue-300">{employeeId}</span>
           </p>
-          <div className="mt-3 flex items-center space-x-3 text-xs text-slate-400">
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-400">
             <span>Today: {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</span>
             <span>•</span>
             <span className="flex items-center text-emerald-400 font-semibold">
-              Today's Status: {todayRecord ? todayRecord.status : 'Present (09:00 AM)'}
+              Today&apos;s Status: {todayRecord ? `${todayRecord.status}${todayRecord.checkIn ? ` (${todayRecord.checkIn})` : ''}` : 'Not Checked In'}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {!isPresentToday && (
+            <button
+              onClick={handleCheckInToday}
+              className="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-lg shadow-emerald-600/30 flex items-center space-x-2"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Mark Present Today</span>
+            </button>
+          )}
           <button
             onClick={() => navigate('/employee/apply-leave')}
             className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition shadow-lg shadow-blue-600/30 flex items-center space-x-2"
@@ -83,12 +102,12 @@ export const EmployeeDashboard: React.FC = () => {
 
       {/* 6 Leave Summary Cards */}
       <div>
-        <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Leave Balances & Allocations</h3>
+        <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Leave Balances &amp; Allocations</h3>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs">
             <span className="text-[11px] font-semibold text-gray-400 uppercase block">Annual Allocation</span>
             <span className="text-2xl font-bold text-gray-900 mt-1 block">{summary.annualAllocation}d</span>
-            <span className="text-[10px] text-gray-400">Standard 14 days baseline</span>
+            <span className="text-[10px] text-gray-400">Baseline min 14 days</span>
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs">
@@ -98,15 +117,15 @@ export const EmployeeDashboard: React.FC = () => {
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase block">Carry-Forward Rem.</span>
+            <span className="text-[11px] font-semibold text-gray-400 uppercase block">Merged Leave (15 Yrs)</span>
             <span className="text-2xl font-bold text-indigo-700 mt-1 block">{summary.carryForwardRemaining}d</span>
-            <span className="text-[10px] text-gray-400">From prior year unused</span>
+            <span className="text-[10px] text-gray-400">Merged unused up to 15 yrs</span>
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs">
             <span className="text-[11px] font-semibold text-gray-400 uppercase block">Total Leave Taken</span>
             <span className="text-2xl font-bold text-amber-600 mt-1 block">{summary.totalTaken}d</span>
-            <span className="text-[10px] text-gray-400">{summary.currentYearTaken} Curr + {summary.carryForwardTaken} C/F</span>
+            <span className="text-[10px] text-gray-400">{summary.currentYearTaken} Curr + {summary.carryForwardTaken} Merged</span>
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs">

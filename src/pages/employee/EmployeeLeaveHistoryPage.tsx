@@ -6,7 +6,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { ConfirmationModal } from '../../components/common/ConfirmationModal';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { formatDate } from '../../utils/dateUtils';
-import { getLeaveSummary } from '../../utils/leaveCalculations';
+import { getLeaveSummary, formatLocalDate } from '../../utils/leaveCalculations';
 import {
   History,
   Eye,
@@ -15,13 +15,17 @@ import {
   Calendar,
   Clock,
   Download,
-  AlertCircle
+  AlertCircle,
+  Building2,
+  Phone,
+  Users,
+  CheckCircle2
 } from 'lucide-react';
 import { LeaveRequest } from '../../types';
 
 export const EmployeeLeaveHistoryPage: React.FC = () => {
   const { user } = useAuth();
-  const { leaveRequests, getEmployeeBalance, cancelLeave } = useAppData();
+  const { leaveRequests, attendance, getEmployeeBalance, cancelLeave, initiateCancelLeave, markPresentToday } = useAppData();
   const { success, error } = useToast();
 
   const employeeId = user?.employeeId || 'EMP002';
@@ -29,9 +33,21 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
   const summary = getLeaveSummary(balance);
 
   const [selectedRequest, setSelectedRequest] = useState<LeaveRequest | null>(null);
-  const [modalAction, setModalAction] = useState<'view' | 'cancel' | null>(null);
+  const [modalAction, setModalAction] = useState<'view' | 'cancel' | 'sameDayCancel' | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
 
   const myRequests = leaveRequests.filter(r => r.employeeId === employeeId);
+
+  const now = new Date();
+  const todayStr = formatLocalDate(now);
+  const todayAttendance = attendance.find(a => a.employeeId === employeeId && a.date === todayStr);
+  const isPresentToday = Boolean(
+    todayAttendance && (todayAttendance.status === 'Present' || todayAttendance.status === 'Late')
+  );
+  const isBefore6PM = now.getHours() < 18 || (now.getHours() === 18 && now.getMinutes() === 0);
+  const hasActiveLeaveToday = myRequests.some(
+    r => (r.status === 'Pending' || r.status === 'Approved') && todayStr >= r.startDate && todayStr <= r.endDate
+  );
 
   const handleCancelConfirmed = () => {
     if (!selectedRequest) return;
@@ -45,6 +61,19 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
     setSelectedRequest(null);
   };
 
+  const handleSameDayCancelConfirmed = () => {
+    if (!selectedRequest) return;
+    const res = initiateCancelLeave(selectedRequest.id, employeeId, cancelReason.trim() || undefined);
+    if (res.success) {
+      success(res.message);
+    } else {
+      error(res.message);
+    }
+    setModalAction(null);
+    setSelectedRequest(null);
+    setCancelReason('');
+  };
+
   return (
     <div className="flex-1 flex flex-col space-y-6 animate-fade-in min-h-0">
       <Breadcrumbs items={[{ label: 'Employee' }, { label: 'Leave History' }]} />
@@ -53,10 +82,44 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">My Leave Applications</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Review status updates, rejection notes, attachments, or cancel pending requests before administrative review.
+            Review status updates, LLC replacements, or initiate same-day leave cancellation until 6:00 PM if Present.
           </p>
         </div>
+
+        {hasActiveLeaveToday && !isPresentToday && (
+          <button
+            onClick={() => {
+              const rec = markPresentToday(employeeId, user?.name || 'Employee');
+              success(`Marked Present today at ${rec.checkIn}. Same-day cancellation is now unlocked until 6:00 PM.`);
+            }}
+            className="inline-flex items-center px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+          >
+            <CheckCircle2 className="w-4 h-4 mr-1.5" />
+            Mark Present Today
+          </button>
+        )}
       </div>
+
+      {hasActiveLeaveToday && (
+        <div
+          className={`p-3.5 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+            isPresentToday && isBefore6PM
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          <div className="flex items-center space-x-2">
+            <Clock className="w-4 h-4 flex-shrink-0" />
+            <span>
+              {isPresentToday
+                ? isBefore6PM
+                  ? `You are marked Present today (${todayAttendance?.checkIn || 'Today'}). You can initiate a same-day cancel leave request until 6:00 PM.`
+                  : 'Same-day cancellation window has closed (6:00 PM cutoff passed for today).'
+                : 'You have a leave covering today. If you report to work today, click "Mark Present Today" before 6:00 PM to initiate leave cancellation.'}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Leave Summary Top Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -76,13 +139,13 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
           </span>
         </div>
         <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs">
-          <span className="text-[11px] text-gray-400 uppercase font-semibold block">Carry-Forward Used</span>
+          <span className="text-[11px] text-gray-400 uppercase font-semibold block">Merged Balance Used (15 Yrs)</span>
           <div className="flex items-baseline space-x-1 mt-1">
             <span className="text-2xl font-bold text-indigo-600">{summary.carryForwardTaken}d</span>
             <span className="text-xs text-gray-400 font-medium">/ {summary.carryForwardAllocation}d</span>
           </div>
           <span className="text-[10px] text-indigo-600 font-medium">
-            {summary.carryForwardTaken}d used of {summary.carryForwardAllocation}d available
+            {summary.carryForwardTaken}d used of {summary.carryForwardAllocation}d merged
           </span>
         </div>
         <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs">
@@ -150,19 +213,58 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
                       <Eye className="w-4 h-4" />
                     </button>
 
-                    {req.status === 'Pending' && (
-                      <button
-                        onClick={() => {
-                          setSelectedRequest(req);
-                          setModalAction('cancel');
-                        }}
-                        className="inline-flex items-center px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs border border-rose-200 transition"
-                        title="Cancel Request"
-                      >
-                        <XCircle className="w-3.5 h-3.5 mr-1" />
-                        Cancel
-                      </button>
-                    )}
+                    {(() => {
+                      const isSameDayLeave = todayStr >= req.startDate && todayStr <= req.endDate;
+
+                      if (req.status === 'Pending' && !isSameDayLeave) {
+                        return (
+                          <button
+                            onClick={() => {
+                              setSelectedRequest(req);
+                              setModalAction('cancel');
+                            }}
+                            className="inline-flex items-center px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs border border-rose-200 transition"
+                            title="Cancel Request"
+                          >
+                            <XCircle className="w-3.5 h-3.5 mr-1" />
+                            Cancel
+                          </button>
+                        );
+                      }
+
+                      if ((req.status === 'Pending' || req.status === 'Approved') && isSameDayLeave) {
+                        if (isPresentToday && isBefore6PM) {
+                          return (
+                            <button
+                              onClick={() => {
+                                setSelectedRequest(req);
+                                setCancelReason('');
+                                setModalAction('sameDayCancel');
+                              }}
+                              className="inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-xs border border-amber-200 transition"
+                              title="Initiate Cancel Leave Request (Present today before 6 PM)"
+                            >
+                              <XCircle className="w-3.5 h-3.5 mr-1" />
+                              Initiate Cancel
+                            </button>
+                          );
+                        }
+                        if (!isPresentToday) {
+                          return (
+                            <span className="text-[10px] text-gray-400 italic">
+                              Present req. to cancel
+                            </span>
+                          );
+                        }
+                        return (
+                          <span className="text-[10px] text-rose-500 font-medium">
+                            Closed (6 PM cutoff)
+                          </span>
+                        );
+                      }
+
+                      return null;
+                    })()}
                   </td>
                 </tr>
               ))}
@@ -237,6 +339,48 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
                   <p className="text-gray-800 mt-1 leading-relaxed text-xs font-medium">{selectedRequest.reason}</p>
                 </div>
 
+                {selectedRequest.llcCoverages && selectedRequest.llcCoverages.length > 0 && (
+                  <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100 space-y-2">
+                    <span className="text-blue-900 uppercase text-[10px] font-bold flex items-center space-x-1">
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>LLC Coverage &amp; Replacement Employees</span>
+                    </span>
+                    <div className="space-y-2">
+                      {selectedRequest.llcCoverages.map((cov, idx) => (
+                        <div key={cov.id || idx} className="p-2.5 bg-white rounded-xl border border-blue-100 text-xs space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-gray-900">{cov.llcName}</span>
+                            <span className="text-[11px] text-gray-500 flex items-center">
+                              <Phone className="w-3 h-3 mr-1 text-gray-400" />
+                              {cov.llcContact}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {cov.replacementEmployees.map((rep, rIdx) => (
+                              <span
+                                key={rIdx}
+                                className="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-semibold"
+                              >
+                                <Users className="w-2.5 h-2.5 mr-1" />
+                                {rep.name}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {selectedRequest.cancellationReason && (
+                  <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-indigo-900">
+                    <span className="text-indigo-700 uppercase text-[10px] font-semibold block">
+                      Cancellation Request Info ({selectedRequest.cancellationRequestedAt})
+                    </span>
+                    <p className="mt-1 font-semibold text-xs">{selectedRequest.cancellationReason}</p>
+                  </div>
+                )}
+
                 {selectedRequest.rejectionReason && (
                   <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-900">
                     <span className="text-rose-600 uppercase text-[10px] font-semibold block">Administrator Rejection Reason</span>
@@ -291,6 +435,31 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
         onConfirm={handleCancelConfirmed}
         onCancel={() => setModalAction(null)}
       />
+
+      {/* Same-Day Present Cancel Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={modalAction === 'sameDayCancel'}
+        title="Initiate Same-Day Leave Cancellation"
+        message={`You are marked Present today (${todayStr}) and within the 6:00 PM cutoff window. Confirm initiating cancellation for leave #${selectedRequest?.id}?`}
+        confirmLabel="Initiate Cancel Request"
+        variant="danger"
+        onConfirm={handleSameDayCancelConfirmed}
+        onCancel={() => {
+          setModalAction(null);
+          setCancelReason('');
+        }}
+      >
+        <div className="mt-3">
+          <label className="text-xs font-semibold text-gray-700 block mb-1">Note / Reason (Optional)</label>
+          <textarea
+            value={cancelReason}
+            onChange={e => setCancelReason(e.target.value)}
+            rows={2}
+            placeholder="e.g. Reported to work on site today..."
+            className="w-full p-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600"
+          />
+        </div>
+      </ConfirmationModal>
     </div>
   );
 };
