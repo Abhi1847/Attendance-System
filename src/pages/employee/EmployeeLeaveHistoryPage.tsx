@@ -139,7 +139,7 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
           </span>
         </div>
         <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs">
-          <span className="text-[11px] text-gray-400 uppercase font-semibold block">Merged Balance Used (15 Yrs)</span>
+          <span className="text-[11px] text-gray-400 uppercase font-semibold block">Merged Balance Used (2 Yrs)</span>
           <div className="flex items-baseline space-x-1 mt-1">
             <span className="text-2xl font-bold text-indigo-600">{summary.carryForwardTaken}d</span>
             <span className="text-xs text-gray-400 font-medium">/ {summary.carryForwardAllocation}d</span>

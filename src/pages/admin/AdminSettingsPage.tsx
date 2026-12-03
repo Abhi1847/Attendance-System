@@ -21,8 +21,8 @@ export const AdminSettingsPage: React.FC = () => {
 
   const [annualAllocation, setAnnualAllocation] = useState(Math.max(14, settings.annualLeaveAllocation || 14));
   const [carryForwardEnabled, setCarryForwardEnabled] = useState(settings.carryForwardEnabled);
-  const [carryForwardExpiry, setCarryForwardExpiry] = useState(settings.carryForwardExpiry || '15 Years');
-  const [carryForwardMergeYears, setCarryForwardMergeYears] = useState(settings.carryForwardMergeYears ?? 15);
+  const [carryForwardExpiry, setCarryForwardExpiry] = useState(settings.carryForwardExpiry || '2 Years');
+  const [carryForwardMergeYears, setCarryForwardMergeYears] = useState(settings.carryForwardMergeYears ?? 2);
   const [requireLeaveReason, setRequireLeaveReason] = useState(settings.requireLeaveReason);
 
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
@@ -38,7 +38,7 @@ export const AdminSettingsPage: React.FC = () => {
       annualLeaveAllocation: Number(annualAllocation),
       carryForwardEnabled,
       carryForwardExpiry,
-      carryForwardMergeYears: Number(carryForwardMergeYears) || 15,
+      carryForwardMergeYears: Number(carryForwardMergeYears) || 2,
       requireLeaveReason
     });
     success('System configuration saved and persisted to LocalStorage.');
@@ -50,8 +50,8 @@ export const AdminSettingsPage: React.FC = () => {
     success('Demo dataset successfully restored to original mock baseline.');
     setAnnualAllocation(14);
     setCarryForwardEnabled(true);
-    setCarryForwardExpiry('15 Years');
-    setCarryForwardMergeYears(15);
+    setCarryForwardExpiry('2 Years');
+    setCarryForwardMergeYears(2);
     setRequireLeaveReason(true);
   };
 
@@ -63,7 +63,7 @@ export const AdminSettingsPage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">System & Leave Policies</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Configure global annual leave allocations, 15-year merged leave accumulation, and demo reset.
+            Configure global annual leave allocations, 2-year merged leave accumulation, and demo reset.
           </p>
         </div>
 
@@ -111,15 +111,15 @@ export const AdminSettingsPage: React.FC = () => {
                 value={carryForwardExpiry}
                 onChange={e => {
                   setCarryForwardExpiry(e.target.value);
-                  if (e.target.value === '15 Years') setCarryForwardMergeYears(15);
+                  if (e.target.value === '2 Years') setCarryForwardMergeYears(2);
                 }}
                 className="w-full p-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-blue-600 bg-gray-50"
               >
-                <option value="15 Years">Merge All Remaining Leave (Up to 15 Years)</option>
+                <option value="2 Years">Merge Remaining Leave (Last 2 Years)</option>
                 <option value="None">Merge Indefinitely (No Expiry)</option>
               </select>
               <p className="text-[11px] text-gray-400 mt-1">
-                All unused remaining leaves merge and carry forward cumulatively for up to 15 years instead of expiring after 1 year.
+                Unused remaining leaves merge and carry forward across the last 2 years instead of expiring after 1 year.
               </p>
             </div>
           </div>
@@ -135,9 +135,9 @@ export const AdminSettingsPage: React.FC = () => {
           <div className="space-y-3">
             <label className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-100 cursor-pointer">
               <div>
-                <span className="text-xs font-bold text-gray-900 block">Merge Remaining Leave Across Years (Till 15 Years)</span>
+                <span className="text-xs font-bold text-gray-900 block">Merge Remaining Leave Across Last 2 Years</span>
                 <span className="text-[11px] text-gray-500">
-                  Accumulate and merge all unused remaining leave up to 15 years instead of 1-year rollover
+                  Accumulate and merge unused remaining leave for the last 2 years instead of 1-year rollover
                 </span>
               </div>
               <input

@@ -396,7 +396,7 @@ export const LeaveManagementPage: React.FC = () => {
       <ConfirmationModal
         isOpen={modalAction === 'approve'}
         title="Approve Leave Application"
-        message={`Confirm approval for ${selectedRequest?.employeeName} (${selectedRequest?.deductibleDays} deductible days)? This will immediately deduct leave balance using Current-Year balance first, then 15-Year Merged Balance.`}
+        message={`Confirm approval for ${selectedRequest?.employeeName} (${selectedRequest?.deductibleDays} deductible days)? This will immediately deduct leave balance using Current-Year balance first, then Last 2-Year Merged Balance.`}
         confirmLabel="Approve Leave"
         variant="success"
         onConfirm={handleApprove}

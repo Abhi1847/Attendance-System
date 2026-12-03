@@ -45,7 +45,7 @@ export const ApplyLeavePage: React.FC = () => {
   const balanceSummary = getLeaveSummary(balance);
 
   // Form State
-  const [leaveType, setLeaveType] = useState<LeaveType>('Vacation');
+  const [leaveType, setLeaveType] = useState<LeaveType>('Annual');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
@@ -278,7 +278,7 @@ export const ApplyLeavePage: React.FC = () => {
                 onChange={e => setLeaveType(e.target.value as LeaveType)}
                 className="w-full p-3 rounded-xl border border-gray-200 text-sm font-medium focus:outline-none focus:border-blue-600 bg-gray-50/50"
               >
-                <option value="Vacation">Vacation</option>
+                <option value="Annual">Annual</option>
                 <option value="Unpaid">Unpaid</option>
               </select>
             </div>
@@ -559,7 +559,7 @@ export const ApplyLeavePage: React.FC = () => {
               </div>
 
               <div className="flex justify-between items-center p-3 rounded-xl bg-blue-50/60 border border-blue-100">
-                <span className="text-blue-900 font-medium">Merged Balance (15 Yrs)</span>
+                <span className="text-blue-900 font-medium">Merged Balance (Last 2 Yrs)</span>
                 <span className="font-bold text-blue-700">+{balanceSummary.carryForwardRemaining} days</span>
               </div>
 
@@ -578,7 +578,7 @@ export const ApplyLeavePage: React.FC = () => {
                     <span className="font-semibold text-gray-900">{projected.fromCurrent} days</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>From Merged Balance (15 Yrs):</span>
+                    <span>From Merged Balance (Last 2 Yrs):</span>
                     <span className="font-semibold text-gray-900">{projected.fromCarryForward} days</span>
                   </div>
                   <div className="flex justify-between pt-1 border-t border-gray-200 font-bold text-gray-900">
@@ -600,7 +600,7 @@ export const ApplyLeavePage: React.FC = () => {
             </div>
             <ul className="space-y-2 text-slate-300 list-disc list-inside text-[11px]">
               <li>Minimum baseline is 14 annual leave days per year (current quota: {balanceSummary.annualAllocation} days).</li>
-              <li>Unused remaining leave merges across years for up to 15 years instead of 1-year expiry.</li>
+              <li>Unused remaining leave merges across the last 2 years instead of 1-year expiry.</li>
               <li>Current-year quota is consumed before merged balance.</li>
               <li>If Present on the same day of leave, you can initiate cancellation until 6:00 PM.</li>
             </ul>

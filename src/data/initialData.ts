@@ -4,8 +4,8 @@ export const INITIAL_SETTINGS: SystemSettings = {
   annualLeaveAllocation: 14,
   weeklyOffDays: [0], // 0 = Sunday
   carryForwardEnabled: true,
-  carryForwardExpiry: '15 Years',
-  carryForwardMergeYears: 15,
+  carryForwardExpiry: '2 Years',
+  carryForwardMergeYears: 2,
   requireLeaveReason: true,
   autoApproveSickLeaveUnder2Days: false,
   allowPastDateRequests: false,
@@ -244,7 +244,7 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequest[] = [
     employeeId: 'EMP002', // Sarah Johnson
     employeeName: 'Sarah Johnson',
     department: 'Product Design',
-    leaveType: 'Vacation',
+    leaveType: 'Annual',
     startDate: '2026-11-20',
     endDate: '2026-11-23', // Fri to Mon (Fri=1, Sat=1, Sun=0 off, Mon=1) => 3 deductible, 4 calendar
     durationType: 'Full Day',
@@ -270,7 +270,7 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequest[] = [
     employeeId: 'EMP001', // John Smith
     employeeName: 'John Smith',
     department: 'Engineering',
-    leaveType: 'Vacation',
+    leaveType: 'Annual',
     startDate: '2026-11-18',
     endDate: '2026-11-18',
     durationType: 'Full Day',
@@ -286,7 +286,7 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequest[] = [
     employeeId: 'EMP003', // Michael Brown
     employeeName: 'Michael Brown',
     department: 'Engineering',
-    leaveType: 'Vacation',
+    leaveType: 'Annual',
     startDate: '2026-11-05',
     endDate: '2026-11-06',
     durationType: 'Full Day',
@@ -324,7 +324,7 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequest[] = [
     employeeId: 'EMP007', // Jessica Taylor
     employeeName: 'Jessica Taylor',
     department: 'Customer Success',
-    leaveType: 'Vacation',
+    leaveType: 'Annual',
     startDate: '2026-12-01',
     endDate: '2026-12-05',
     durationType: 'Full Day',
@@ -340,7 +340,7 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequest[] = [
     employeeId: 'EMP002', // Sarah Johnson
     employeeName: 'Sarah Johnson',
     department: 'Product Design',
-    leaveType: 'Vacation',
+    leaveType: 'Annual',
     startDate: '2026-10-02',
     endDate: '2026-10-02',
     durationType: 'Full Day',
@@ -358,7 +358,7 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequest[] = [
     employeeId: 'EMP004', // Emily Davis
     employeeName: 'Emily Davis',
     department: 'Human Resources',
-    leaveType: 'Vacation',
+    leaveType: 'Annual',
     startDate: '2026-09-10',
     endDate: '2026-09-14',
     durationType: 'Full Day',
@@ -382,7 +382,7 @@ export const INITIAL_ATTENDANCE: AttendanceRecord[] = [
   { id: 'ATT-005', employeeId: 'EMP005', employeeName: 'Alex Wilson', department: 'Marketing', date: '2026-11-13', checkIn: '09:15 AM', checkOut: '06:15 PM', workingHours: '9h 00m', status: 'Present' },
   { id: 'ATT-006', employeeId: 'EMP006', employeeName: 'David Miller', department: 'Finance', date: '2026-11-13', checkIn: '09:00 AM', checkOut: '05:30 PM', workingHours: '8h 30m', status: 'Present' },
   { id: 'ATT-007', employeeId: 'EMP007', employeeName: 'Jessica Taylor', department: 'Customer Success', date: '2026-11-13', checkIn: '09:02 AM', checkOut: '06:02 PM', workingHours: '9h 00m', status: 'Present' },
-  { id: 'ATT-008', employeeId: 'EMP008', employeeName: 'Daniel Wilson', department: 'Engineering', date: '2026-11-13', status: 'On Leave', notes: 'Approved Vacation Leave' },
+  { id: 'ATT-008', employeeId: 'EMP008', employeeName: 'Daniel Wilson', department: 'Engineering', date: '2026-11-13', status: 'On Leave', notes: 'Approved Annual Leave' },
   { id: 'ATT-009', employeeId: 'EMP009', employeeName: 'Sophia Martinez', department: 'Product Design', date: '2026-11-13', checkIn: '09:10 AM', checkOut: '06:10 PM', workingHours: '9h 00m', status: 'Present' },
   { id: 'ATT-010', employeeId: 'EMP010', employeeName: 'Ryan Anderson', department: 'Sales', date: '2026-11-13', status: 'Absent', notes: 'Unnotified absence' },
 
@@ -447,7 +447,7 @@ export const INITIAL_ACTIVITY_LOGS: ActivityLog[] = [
     userName: 'John Smith',
     userRole: 'employee',
     action: 'Submitted Leave Request',
-    details: 'Vacation for 2026-11-18',
+    details: 'Annual for 2026-11-18',
     type: 'leave'
   },
   {
@@ -456,7 +456,7 @@ export const INITIAL_ACTIVITY_LOGS: ActivityLog[] = [
     userName: 'Sarah Johnson',
     userRole: 'employee',
     action: 'Submitted Leave Request',
-    details: 'Vacation from 2026-11-20 to 2026-11-23 (3 deductible days)',
+    details: 'Annual from 2026-11-20 to 2026-11-23 (3 deductible days)',
     type: 'leave'
   },
   {
@@ -465,7 +465,7 @@ export const INITIAL_ACTIVITY_LOGS: ActivityLog[] = [
     userName: 'System Admin',
     userRole: 'admin',
     action: 'Approved Leave Request',
-    details: 'Approved Vacation for Michael Brown (2 days)',
+    details: 'Approved Annual for Michael Brown (2 days)',
     type: 'leave'
   },
   {

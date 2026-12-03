@@ -11,7 +11,7 @@ export interface User {
   designation?: string;
 }
 
-export type LeaveType = 'Vacation' | 'Unpaid';
+export type LeaveType = 'Annual' | 'Unpaid';
 
 export type LeaveDurationType = 'Full Day';
 
@@ -60,7 +60,7 @@ export interface LeaveBalance {
   employeeId: string;
   annualAllocation: number;        // Baseline minimum 14
   currentYearTaken: number;        // Leaves deducted from current year
-  carryForwardAllocation: number;  // Accumulated merged remaining leave (up to 15 years)
+  carryForwardAllocation: number;  // Accumulated merged remaining leave (last 2 years)
   carryForwardTaken: number;       // Leaves deducted from merged carry-forward pool
   // Derived/computed:
   // currentYearRemaining = annualAllocation - currentYearTaken
@@ -123,8 +123,8 @@ export interface SystemSettings {
   annualLeaveAllocation: number; // baseline 14
   weeklyOffDays: number[]; // 0 = Sunday, 1 = Monday, ..., 6 = Saturday (Default [0])
   carryForwardEnabled: boolean;
-  carryForwardExpiry: string; // '15 Years' (merged remaining leave up to 15 years) or 'None'
-  carryForwardMergeYears?: number; // Default 15 years
+  carryForwardExpiry: string; // '2 Years' (merged remaining leave for last 2 years) or 'None'
+  carryForwardMergeYears?: number; // Default 2 years
   requireLeaveReason: boolean;
   autoApproveSickLeaveUnder2Days: boolean;
   allowPastDateRequests: boolean;

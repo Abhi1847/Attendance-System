@@ -25,7 +25,7 @@ export const LeaveHistoryPage: React.FC = () => {
   const [selectedType, setSelectedType] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
 
-  const leaveTypes = ['All', 'Vacation', 'Unpaid'];
+  const leaveTypes = ['All', 'Annual', 'Unpaid'];
 
   const filteredHistory = leaveRequests.filter(r => {
     const matchesSearch =

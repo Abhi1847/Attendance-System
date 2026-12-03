@@ -95,11 +95,11 @@ export const AuthService = {
 export const SettingsService = {
   getSettings: (): SystemSettings => {
     const stored = loadFromStorage<SystemSettings>(KEYS.SETTINGS, INITIAL_SETTINGS);
-    if (stored.carryForwardMergeYears === undefined) {
+    if (stored.carryForwardMergeYears === undefined || stored.carryForwardMergeYears === 15 || stored.carryForwardExpiry === '15 Years') {
       const migrated: SystemSettings = {
         ...stored,
-        carryForwardExpiry: '15 Years',
-        carryForwardMergeYears: 15
+        carryForwardExpiry: '2 Years',
+        carryForwardMergeYears: 2
       };
       saveToStorage(KEYS.SETTINGS, migrated);
       return migrated;
@@ -111,7 +111,7 @@ export const SettingsService = {
     const normalized: SystemSettings = {
       ...newSettings,
       annualLeaveAllocation: Math.max(14, Number(newSettings.annualLeaveAllocation) || 14),
-      carryForwardMergeYears: newSettings.carryForwardMergeYears ?? 15
+      carryForwardMergeYears: newSettings.carryForwardMergeYears ?? 2
     };
     saveToStorage(KEYS.SETTINGS, normalized);
     ActivityService.logActivity({
@@ -272,8 +272,8 @@ export const LeaveService = {
       }
 
       const rawType = String(copy.leaveType || '');
-      if (rawType !== 'Vacation' && rawType !== 'Unpaid') {
-        copy.leaveType = rawType.toLowerCase().includes('unpaid') ? 'Unpaid' : 'Vacation';
+      if (rawType !== 'Annual' && rawType !== 'Unpaid') {
+        copy.leaveType = rawType.toLowerCase().includes('unpaid') ? 'Unpaid' : 'Annual';
         rowChanged = true;
       }
 

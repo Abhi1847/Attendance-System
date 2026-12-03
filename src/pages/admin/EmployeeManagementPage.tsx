@@ -335,7 +335,7 @@ export const EmployeeManagementPage: React.FC = () => {
                     <th className="px-5 py-3.5 text-center">Annual Leave</th>
                     <th className="px-5 py-3.5 text-center">Taken</th>
                     <th className="px-5 py-3.5 text-center">Remaining</th>
-                    <th className="px-5 py-3.5 text-center">Merged (15 Yrs)</th>
+                    <th className="px-5 py-3.5 text-center">Merged (2 Yrs)</th>
                     <th className="px-5 py-3.5 text-center">Attendance %</th>
                     <th className="px-5 py-3.5 text-center">Status</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
@@ -672,7 +672,7 @@ export const EmployeeManagementPage: React.FC = () => {
                         <p className="text-xl font-bold text-blue-700 mt-1">{balanceSummary.annualAllocation}d</p>
                       </div>
                       <div className="p-3 bg-amber-50/50 rounded-xl border border-amber-100">
-                        <span className="text-[10px] text-gray-500 uppercase">Merged (15 Yrs)</span>
+                        <span className="text-[10px] text-gray-500 uppercase">Merged (2 Yrs)</span>
                         <p className="text-xl font-bold text-amber-700 mt-1">{balanceSummary.carryForwardAllocation}d</p>
                       </div>
                       <div className="p-3 bg-gray-50 rounded-xl border border-gray-200">
@@ -688,7 +688,7 @@ export const EmployeeManagementPage: React.FC = () => {
                     </div>
 
                     <div className="p-3.5 bg-blue-50/50 rounded-xl border border-blue-200 text-xs text-blue-900 leading-relaxed">
-                      💡 <b>Consumption Rule Verified:</b> Employees consume their annual allocation ({balanceSummary.annualAllocation} days, baseline min 14) first. Unused remaining days merge across years up to 15 years and are preserved until current-year allocation reaches zero.
+                      💡 <b>Consumption Rule Verified:</b> Employees consume their annual allocation ({balanceSummary.annualAllocation} days, baseline min 14) first. Unused remaining days merge across the last 2 years and are preserved until current-year allocation reaches zero.
                     </div>
                   </div>
                 )}
@@ -1152,7 +1152,7 @@ export const EmployeeManagementPage: React.FC = () => {
 
                     <div>
                       <label className="font-bold text-blue-950 block mb-1">
-                        Merged Leave Balance (15 Yrs)
+                        Merged Leave Balance (Last 2 Yrs)
                       </label>
                       <input
                         type="number"

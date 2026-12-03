@@ -117,9 +117,9 @@ export const EmployeeDashboard: React.FC = () => {
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase block">Merged Leave (15 Yrs)</span>
+            <span className="text-[11px] font-semibold text-gray-400 uppercase block">Merged Leave (2 Yrs)</span>
             <span className="text-2xl font-bold text-indigo-700 mt-1 block">{summary.carryForwardRemaining}d</span>
-            <span className="text-[10px] text-gray-400">Merged unused up to 15 yrs</span>
+            <span className="text-[10px] text-gray-400">Merged unused (last 2 yrs)</span>
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs">

@@ -33,7 +33,7 @@ export const LeaveProgressBar: React.FC<LeaveProgressBarProps> = ({
             Annual Leave Allocation: <span className="font-semibold text-gray-700">{summary.annualAllocation} days</span>
             {summary.carryForwardAllocation > 0 && (
               <span className="ml-1 text-blue-600 font-medium">
-                (+{summary.carryForwardAllocation} days Merged Balance — up to 15 Yrs)
+                (+{summary.carryForwardAllocation} days Merged Balance — Last 2 Yrs)
               </span>
             )}
           </p>
@@ -74,7 +74,7 @@ export const LeaveProgressBar: React.FC<LeaveProgressBarProps> = ({
               {summary.totalTaken} <span className="text-xs font-normal text-gray-500">days</span>
             </span>
             <span className="text-[10px] text-gray-400 block">
-              Curr: {summary.currentYearTaken} | Merged (15y): {summary.carryForwardTaken}
+              Curr: {summary.currentYearTaken} | Merged (2y): {summary.carryForwardTaken}
             </span>
           </div>
 
@@ -84,7 +84,7 @@ export const LeaveProgressBar: React.FC<LeaveProgressBarProps> = ({
               {summary.totalRemaining} <span className="text-xs font-normal text-gray-500">days</span>
             </span>
             <span className="text-[10px] text-gray-400 block">
-              Curr: {summary.currentYearRemaining} | Merged (15y): {summary.carryForwardRemaining}
+              Curr: {summary.currentYearRemaining} | Merged (2y): {summary.carryForwardRemaining}
             </span>
           </div>
 
