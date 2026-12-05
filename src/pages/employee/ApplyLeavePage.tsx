@@ -5,6 +5,7 @@ import { useAppData } from '../../context/AppDataContext';
 import { useToast } from '../../context/ToastContext';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FileUpload } from '../../components/common/FileUpload';
+import { SearchableCombobox, ComboboxOption } from '../../components/common/SearchableCombobox';
 import {
   calculateLeaveDays,
   calculateDeductionConsumption,
@@ -32,14 +33,76 @@ import {
 
 export const ApplyLeavePage: React.FC = () => {
   const { user } = useAuth();
-  const { employees, settings, leaveRequests, getEmployeeBalance, createLeaveRequest } = useAppData();
+  const {
+    employees,
+    settings,
+    leaveRequests,
+    customLlcNames,
+    customReplacementNames,
+    getEmployeeBalance,
+    createLeaveRequest
+  } = useAppData();
   const { success, error } = useToast();
   const navigate = useNavigate();
 
   const employeeId = user?.employeeId || 'EMP002';
   const currentEmp = employees.find(e => e.id === employeeId);
   const availableReplacements = employees.filter(e => e.id !== employeeId && e.status !== 'Terminated');
-  const knownLlcs = Array.from(new Set(employees.map(e => e.llcName).filter(Boolean))) as string[];
+
+  const llcOptions: ComboboxOption[] = useMemo(() => {
+    const map = new Map<string, ComboboxOption>();
+    const addLlc = (name?: string, subtitle?: string) => {
+      const clean = name?.trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { value: clean, label: clean, subtitle });
+      }
+    };
+    customLlcNames.forEach(name => addLlc(name, 'Saved LLC'));
+    leaveRequests.forEach(req => req.llcCoverages?.forEach(c => addLlc(c.llcName, 'Saved LLC')));
+    employees.forEach(e => addLlc(e.llcName));
+    return Array.from(map.values());
+  }, [employees, customLlcNames, leaveRequests]);
+
+  const replacementOptions: ComboboxOption[] = useMemo(() => {
+    const map = new Map<string, ComboboxOption>();
+    customReplacementNames.forEach(name => {
+      const clean = name.trim();
+      if (clean && !map.has(clean.toLowerCase())) {
+        map.set(clean.toLowerCase(), {
+          value: clean,
+          label: clean,
+          subtitle: 'Saved entry'
+        });
+      }
+    });
+    leaveRequests.forEach(req =>
+      req.llcCoverages?.forEach(c =>
+        c.replacementEmployees.forEach(rep => {
+          const clean = rep.name.trim();
+          if (clean && !map.has(clean.toLowerCase())) {
+            map.set(clean.toLowerCase(), {
+              value: rep.id || clean,
+              label: clean,
+              subtitle: 'Saved entry'
+            });
+          }
+        })
+      )
+    );
+    availableReplacements.forEach(emp => {
+      const key = emp.name.trim().toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          value: emp.id,
+          label: emp.name,
+          subtitle: emp.llcName || emp.id
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [availableReplacements, customReplacementNames, leaveRequests]);
 
   const balance = getEmployeeBalance(employeeId);
   const balanceSummary = getLeaveSummary(balance);
@@ -86,40 +149,21 @@ export const ApplyLeavePage: React.FC = () => {
     setLlcCoverages(prev => prev.map(c => (c.id === covId ? { ...c, [field]: val } : c)));
   };
 
-  const handleAddReplacementFromSelect = (covId: string, empId: string) => {
-    if (!empId) return;
-    const emp = employees.find(e => e.id === empId);
-    if (!emp) return;
+  const handleAddReplacement = (covId: string, rep: { id?: string; name: string }) => {
+    const cleanName = rep.name.trim();
+    if (!cleanName) return;
     setLlcCoverages(prev =>
       prev.map(c => {
         if (c.id !== covId) return c;
-        if (c.replacementEmployees.some(r => r.id === emp.id || r.name.toLowerCase() === emp.name.toLowerCase())) {
+        if (c.replacementEmployees.some(r => r.name.toLowerCase() === cleanName.toLowerCase())) {
           return c;
         }
         return {
           ...c,
-          replacementEmployees: [...c.replacementEmployees, { id: emp.id, name: emp.name }]
+          replacementEmployees: [...c.replacementEmployees, { id: rep.id, name: cleanName }]
         };
       })
     );
-  };
-
-  const handleAddCustomReplacement = (covId: string) => {
-    const rawName = (customRepInputs[covId] || '').trim();
-    if (!rawName) return;
-    setLlcCoverages(prev =>
-      prev.map(c => {
-        if (c.id !== covId) return c;
-        if (c.replacementEmployees.some(r => r.name.toLowerCase() === rawName.toLowerCase())) {
-          return c;
-        }
-        return {
-          ...c,
-          replacementEmployees: [...c.replacementEmployees, { name: rawName }]
-        };
-      })
-    );
-    setCustomRepInputs(prev => ({ ...prev, [covId]: '' }));
   };
 
   const handleRemoveReplacement = (covId: string, repIndex: number) => {
@@ -209,19 +253,38 @@ export const ApplyLeavePage: React.FC = () => {
       return;
     }
 
+    // Merge any typed replacement name still sitting in the search input before validating
+    const normalizedCoverages: LLCCoverageAssignment[] = llcCoverages.map(cov => {
+      const pendingRep = (customRepInputs[cov.id] || '').trim();
+      const reps = [...cov.replacementEmployees];
+      if (pendingRep && !reps.some(r => r.name.toLowerCase() === pendingRep.toLowerCase())) {
+        const matchedOpt = replacementOptions.find(o => o.label.toLowerCase() === pendingRep.toLowerCase());
+        reps.push({
+          id: matchedOpt && matchedOpt.value !== matchedOpt.label ? matchedOpt.value : undefined,
+          name: matchedOpt ? matchedOpt.label : pendingRep
+        });
+      }
+      return {
+        ...cov,
+        llcName: cov.llcName.trim(),
+        llcContact: cov.llcContact.trim(),
+        replacementEmployees: reps
+      };
+    });
+
     // Validate Multi-LLC Coverage
-    for (let i = 0; i < llcCoverages.length; i++) {
-      const cov = llcCoverages[i];
-      if (!cov.llcName.trim()) {
+    for (let i = 0; i < normalizedCoverages.length; i++) {
+      const cov = normalizedCoverages[i];
+      if (!cov.llcName) {
         error(`Please enter the LLC Name for coverage entry #${i + 1}.`);
         return;
       }
-      if (!cov.llcContact.trim()) {
-        error(`Please enter the LLC Contact Detail for "${cov.llcName}".`);
+      if (!cov.llcContact) {
+        error(`Please enter the LLC Contact Number / Detail for "${cov.llcName}".`);
         return;
       }
       if (cov.replacementEmployees.length === 0) {
-        error(`Please assign at least one replacement employee for "${cov.llcName}".`);
+        error(`Please select or type at least one replacement employee for "${cov.llcName}".`);
         return;
       }
     }
@@ -238,11 +301,7 @@ export const ApplyLeavePage: React.FC = () => {
       deductibleDays: calculation.deductibleDays,
       weeklyOffDaysExcluded: calculation.weeklyOffDaysCount,
       reason,
-      llcCoverages: llcCoverages.map(c => ({
-        ...c,
-        llcName: c.llcName.trim(),
-        llcContact: c.llcContact.trim()
-      })),
+      llcCoverages: normalizedCoverages,
       attachmentName: uploadedFile?.name,
       attachmentUrl: uploadedFile?.dataUrl,
       attachmentSize: uploadedFile?.size,
@@ -379,12 +438,6 @@ export const ApplyLeavePage: React.FC = () => {
                 </button>
               </div>
 
-              <datalist id="known-llc-options">
-                {knownLlcs.map(llc => (
-                  <option key={llc} value={llc} />
-                ))}
-              </datalist>
-
               <div className="space-y-3">
                 {llcCoverages.map((cov, idx) => (
                   <div key={cov.id} className="p-4 rounded-2xl bg-white border border-gray-200 space-y-3 shadow-xs">
@@ -409,20 +462,23 @@ export const ApplyLeavePage: React.FC = () => {
                         <label className="text-xs font-semibold text-gray-700 block mb-1">
                           LLC Name <span className="text-rose-500">*</span>
                         </label>
-                        <input
-                          type="text"
+                        <SearchableCombobox
                           required
-                          list="known-llc-options"
                           value={cov.llcName}
-                          onChange={e => handleUpdateLlcField(cov.id, 'llcName', e.target.value)}
-                          placeholder="e.g. Acme Solutions LLC"
-                          className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600 bg-gray-50/50"
+                          onChange={val => handleUpdateLlcField(cov.id, 'llcName', val)}
+                          onSelect={opt => handleUpdateLlcField(cov.id, 'llcName', opt.label)}
+                          onAddCustom={val => handleUpdateLlcField(cov.id, 'llcName', val)}
+                          options={llcOptions}
+                          placeholder="Search or type LLC name..."
+                          icon={<Building2 className="w-3.5 h-3.5" />}
+                          customActionLabel="Use"
+                          noMatchHint="saved on submit"
                         />
                       </div>
 
                       <div>
                         <label className="text-xs font-semibold text-gray-700 block mb-1">
-                          LLC Contact Detail <span className="text-rose-500">*</span>
+                          LLC Contact Number / Detail <span className="text-rose-500">*</span>
                         </label>
                         <div className="relative">
                           <Phone className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -431,7 +487,7 @@ export const ApplyLeavePage: React.FC = () => {
                             required
                             value={cov.llcContact}
                             onChange={e => handleUpdateLlcField(cov.id, 'llcContact', e.target.value)}
-                            placeholder="Site manager name, phone or email"
+                            placeholder="Phone number or contact detail"
                             className="w-full pl-8 pr-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600 bg-gray-50/50"
                           />
                         </div>
@@ -442,43 +498,26 @@ export const ApplyLeavePage: React.FC = () => {
                       <label className="text-xs font-semibold text-gray-700 block mb-1.5">
                         Replacement Employee(s) at This LLC <span className="text-rose-500">*</span>
                       </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <select
-                          value=""
-                          onChange={e => handleAddReplacementFromSelect(cov.id, e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50/50 focus:outline-none focus:border-blue-600"
-                        >
-                          <option value="">+ Select employee from directory...</option>
-                          {availableReplacements.map(emp => (
-                            <option key={emp.id} value={emp.id}>
-                              {emp.name} ({emp.llcName || emp.id})
-                            </option>
-                          ))}
-                        </select>
-
-                        <div className="flex items-center space-x-1.5">
-                          <input
-                            type="text"
-                            value={customRepInputs[cov.id] || ''}
-                            onChange={e => setCustomRepInputs(prev => ({ ...prev, [cov.id]: e.target.value }))}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleAddCustomReplacement(cov.id);
-                              }
-                            }}
-                            placeholder="Or type employee name & Add"
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50/50 focus:outline-none focus:border-blue-600"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleAddCustomReplacement(cov.id)}
-                            className="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-900 text-white text-xs font-semibold flex-shrink-0 transition"
-                          >
-                            Add
-                          </button>
-                        </div>
-                      </div>
+                      <SearchableCombobox
+                        value={customRepInputs[cov.id] || ''}
+                        onChange={val => setCustomRepInputs(prev => ({ ...prev, [cov.id]: val }))}
+                        onSelect={opt => {
+                          handleAddReplacement(cov.id, {
+                            id: opt.value !== opt.label ? opt.value : undefined,
+                            name: opt.label
+                          });
+                          setCustomRepInputs(prev => ({ ...prev, [cov.id]: '' }));
+                        }}
+                        onAddCustom={val => {
+                          handleAddReplacement(cov.id, { name: val });
+                          setCustomRepInputs(prev => ({ ...prev, [cov.id]: '' }));
+                        }}
+                        options={replacementOptions}
+                        placeholder="Search or type replacement employee name..."
+                        icon={<Users className="w-3.5 h-3.5" />}
+                        customActionLabel="Add"
+                        noMatchHint="saved on submit"
+                      />
 
                       {cov.replacementEmployees.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5 mt-2.5">
@@ -501,8 +540,8 @@ export const ApplyLeavePage: React.FC = () => {
                           ))}
                         </div>
                       ) : (
-                        <p className="text-[11px] text-amber-700 mt-1.5">
-                          No replacement employee added yet for this LLC. Add one or more employees above.
+                        <p className="text-[11px] text-gray-500 mt-1.5">
+                          Type to search existing employees or enter a new name — newly entered names are saved automatically for future requests.
                         </p>
                       )}
                     </div>

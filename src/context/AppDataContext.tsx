@@ -32,6 +32,8 @@ interface AppDataContextType {
   activityLogs: ActivityLog[];
   invitations: EmployeeInvitation[];
   passwordRequests: PasswordChangeRequest[];
+  customLlcNames: string[];
+  customReplacementNames: string[];
   refreshData: () => void;
   updateSettings: (newSettings: SystemSettings) => void;
   resetDemoData: () => void;
@@ -70,15 +72,17 @@ interface AppDataContextType {
 const AppDataContext = createContext<AppDataContextType | undefined>(undefined);
 
 export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [leaveBalances, setLeaveBalances] = useState<Record<string, LeaveBalance>>({});
-  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
-  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
-  const [documents, setDocuments] = useState<DocumentItem[]>([]);
-  const [settings, setSettings] = useState<SystemSettings>(SettingsService.getSettings());
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
-  const [invitations, setInvitations] = useState<EmployeeInvitation[]>([]);
-  const [passwordRequests, setPasswordRequests] = useState<PasswordChangeRequest[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>(() => EmployeeService.getEmployees());
+  const [leaveBalances, setLeaveBalances] = useState<Record<string, LeaveBalance>>(() => LeaveService.getAllBalances());
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(() => LeaveService.getLeaveRequests());
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => AttendanceService.getAttendance());
+  const [documents, setDocuments] = useState<DocumentItem[]>(() => DocumentService.getDocuments());
+  const [settings, setSettings] = useState<SystemSettings>(() => SettingsService.getSettings());
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(() => ActivityService.getActivityLogs());
+  const [invitations, setInvitations] = useState<EmployeeInvitation[]>(() => InvitationService.getInvitations());
+  const [passwordRequests, setPasswordRequests] = useState<PasswordChangeRequest[]>(() => PasswordRequestService.getRequests());
+  const [customLlcNames, setCustomLlcNames] = useState<string[]>(() => LeaveService.getCustomLlcNames());
+  const [customReplacementNames, setCustomReplacementNames] = useState<string[]>(() => LeaveService.getCustomReplacementNames());
 
   const loadAll = () => {
     setEmployees(EmployeeService.getEmployees());
@@ -90,6 +94,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setActivityLogs(ActivityService.getActivityLogs());
     setInvitations(InvitationService.getInvitations());
     setPasswordRequests(PasswordRequestService.getRequests());
+    setCustomLlcNames(LeaveService.getCustomLlcNames());
+    setCustomReplacementNames(LeaveService.getCustomReplacementNames());
   };
 
   useEffect(() => {
@@ -243,6 +249,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         activityLogs,
         invitations,
         passwordRequests,
+        customLlcNames,
+        customReplacementNames,
         refreshData,
         updateSettings,
         resetDemoData,

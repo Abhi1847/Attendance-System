@@ -35,7 +35,9 @@ const KEYS = {
   INVITATIONS: 'attendflow_invitations',
   PASSWORD_REQUESTS: 'attendflow_password_requests',
   REGISTERED_CREDENTIALS: 'attendflow_registered_credentials',
-  REGISTERED_ADMINS: 'attendflow_registered_admins'
+  REGISTERED_ADMINS: 'attendflow_registered_admins',
+  CUSTOM_LLC_NAMES: 'attendflow_custom_llc_names',
+  CUSTOM_REPLACEMENT_EMPLOYEES: 'attendflow_custom_replacement_employees'
 };
 
 // 1. AuthService
@@ -351,6 +353,41 @@ export const LeaveService = {
     return newBalance;
   },
 
+  getCustomLlcNames: (): string[] => {
+    return loadFromStorage<string[]>(KEYS.CUSTOM_LLC_NAMES, []);
+  },
+
+  getCustomReplacementNames: (): string[] => {
+    return loadFromStorage<string[]>(KEYS.CUSTOM_REPLACEMENT_EMPLOYEES, []);
+  },
+
+  saveCustomCoverageOptions: (llcCoverages?: { llcName: string; replacementEmployees: { name: string }[] }[]): void => {
+    if (!llcCoverages || llcCoverages.length === 0) return;
+
+    const existingLlcs = LeaveService.getCustomLlcNames();
+    const existingReps = LeaveService.getCustomReplacementNames();
+    let llcsChanged = false;
+    let repsChanged = false;
+
+    llcCoverages.forEach(cov => {
+      const cleanLlc = cov.llcName.trim();
+      if (cleanLlc && !existingLlcs.some(x => x.toLowerCase() === cleanLlc.toLowerCase())) {
+        existingLlcs.push(cleanLlc);
+        llcsChanged = true;
+      }
+      cov.replacementEmployees.forEach(rep => {
+        const cleanRep = rep.name.trim();
+        if (cleanRep && !existingReps.some(x => x.toLowerCase() === cleanRep.toLowerCase())) {
+          existingReps.push(cleanRep);
+          repsChanged = true;
+        }
+      });
+    });
+
+    if (llcsChanged) saveToStorage(KEYS.CUSTOM_LLC_NAMES, existingLlcs);
+    if (repsChanged) saveToStorage(KEYS.CUSTOM_REPLACEMENT_EMPLOYEES, existingReps);
+  },
+
   createLeaveRequest: (newRequest: Omit<LeaveRequest, 'id' | 'status' | 'requestDate'>): LeaveRequest => {
     const requests = LeaveService.getLeaveRequests();
     const now = new Date();
@@ -369,6 +406,7 @@ export const LeaveService = {
 
     requests.unshift(created);
     saveToStorage(KEYS.LEAVE_REQUESTS, requests);
+    LeaveService.saveCustomCoverageOptions(created.llcCoverages);
 
     ActivityService.logActivity({
       userName: created.employeeName,

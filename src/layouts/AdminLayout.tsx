@@ -289,9 +289,9 @@ export const AdminLayout: React.FC = () => {
         </header>
 
         {/* Dynamic Page Content */}
-          <main className="p-4 sm:p-8 flex-1 flex flex-col">
-            <Outlet />
-          </main>
+        <main className="p-4 sm:p-8 flex-1 flex flex-col">
+          <Outlet />
+        </main>
       </div>
     </div>
   );
