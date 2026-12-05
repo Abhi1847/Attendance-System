@@ -8,7 +8,8 @@ import {
   ActivityLog,
   EmployeeInvitation,
   PasswordChangeRequest,
-  User
+  User,
+  UserRole
 } from '../../types';
 import {
   INITIAL_EMPLOYEES,
@@ -33,17 +34,40 @@ const KEYS = {
   ACTIVITY_LOGS: 'attendflow_activity_logs',
   INVITATIONS: 'attendflow_invitations',
   PASSWORD_REQUESTS: 'attendflow_password_requests',
-  REGISTERED_CREDENTIALS: 'attendflow_registered_credentials'
+  REGISTERED_CREDENTIALS: 'attendflow_registered_credentials',
+  REGISTERED_ADMINS: 'attendflow_registered_admins'
 };
 
 // 1. AuthService
 export const AuthService = {
+  getRegisteredAdmins: (): Record<string, { id: string; name: string; email: string }> => {
+    return loadFromStorage<Record<string, { id: string; name: string; email: string }>>(KEYS.REGISTERED_ADMINS, {
+      'admin@demo.com': { id: 'ADMIN001', name: 'System Admin', email: 'admin@demo.com' }
+    });
+  },
+
+  registerAdmin: (name: string, email: string): { id: string; name: string; email: string } => {
+    const admins = AuthService.getRegisteredAdmins();
+    const key = email.toLowerCase();
+    const existing = admins[key];
+    const adminRec = existing || {
+      id: `ADMIN${String(Object.keys(admins).length + 1).padStart(3, '0')}`,
+      name,
+      email
+    };
+    admins[key] = adminRec;
+    saveToStorage(KEYS.REGISTERED_ADMINS, admins);
+    return adminRec;
+  },
+
   login: async (email: string, role: 'admin' | 'employee', customPassword?: string): Promise<User> => {
     let user: User;
     if (role === 'admin') {
+      const admins = AuthService.getRegisteredAdmins();
+      const matchedAdmin = admins[(email || 'admin@demo.com').toLowerCase()];
       user = {
-        id: 'ADMIN001',
-        name: 'System Admin',
+        id: matchedAdmin?.id || 'ADMIN001',
+        name: matchedAdmin?.name || 'System Admin',
         email: email || 'admin@demo.com',
         role: 'admin',
         avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
@@ -637,17 +661,24 @@ export const AttendanceService = {
     const list = loadFromStorage<AttendanceRecord[]>(KEYS.ATTENDANCE, INITIAL_ATTENDANCE);
     let modified = false;
     const sanitized = list.map(a => {
-      if ((a as any).status === 'Half Day') {
-        modified = true;
-        return {
-          ...a,
-          status: 'Present' as const,
-          checkOut: a.checkOut || '05:30 PM',
-          workingHours: '8h 30m',
-          notes: a.notes?.includes('half day') ? undefined : a.notes
-        };
+      const copy: any = { ...a };
+      let changed = false;
+
+      if (copy.status === 'Half Day') {
+        copy.status = 'Present';
+        if (copy.notes?.includes('half day')) copy.notes = undefined;
+        changed = true;
       }
-      return a;
+
+      if ('checkIn' in copy || 'checkOut' in copy || 'workingHours' in copy) {
+        delete copy.checkIn;
+        delete copy.checkOut;
+        delete copy.workingHours;
+        changed = true;
+      }
+
+      if (changed) modified = true;
+      return copy as AttendanceRecord;
     });
     if (modified) {
       saveToStorage(KEYS.ATTENDANCE, sanitized);
@@ -689,9 +720,6 @@ export const AttendanceService = {
           department,
           date: dateStr,
           status: 'On Leave',
-          checkIn: undefined,
-          checkOut: undefined,
-          workingHours: undefined,
           notes: 'Approved Leave'
         };
 
@@ -717,45 +745,6 @@ export const AttendanceService = {
       return true;
     });
     saveToStorage(KEYS.ATTENDANCE, filtered);
-  },
-
-  markPresentToday: (employeeId: string, employeeName: string): AttendanceRecord => {
-    const attendance = AttendanceService.getAttendance();
-    const now = new Date();
-    const todayStr = formatLocalDate(now);
-    const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-    const emp = EmployeeService.getEmployeeById(employeeId);
-
-    const existingIdx = attendance.findIndex(a => a.employeeId === employeeId && a.date === todayStr);
-    const record: AttendanceRecord = {
-      id: existingIdx !== -1 ? attendance[existingIdx].id : `ATT-${Date.now().toString().slice(-5)}`,
-      employeeId,
-      employeeName,
-      department: emp?.department || 'Operations',
-      date: todayStr,
-      checkIn: existingIdx !== -1 && attendance[existingIdx].checkIn ? attendance[existingIdx].checkIn : timeStr,
-      checkOut: existingIdx !== -1 ? attendance[existingIdx].checkOut : undefined,
-      workingHours: existingIdx !== -1 ? attendance[existingIdx].workingHours : 'Active Shift',
-      status: 'Present',
-      notes: 'Checked in for duty'
-    };
-
-    if (existingIdx !== -1) {
-      attendance[existingIdx] = record;
-    } else {
-      attendance.unshift(record);
-    }
-    saveToStorage(KEYS.ATTENDANCE, attendance);
-
-    ActivityService.logActivity({
-      userName: employeeName,
-      userRole: 'employee',
-      action: 'Marked Present',
-      details: `Checked in at ${record.checkIn} on ${todayStr}`,
-      type: 'attendance'
-    });
-
-    return record;
   }
 };
 
@@ -831,8 +820,8 @@ export const InvitationService = {
     ActivityService.logActivity({
       userName: 'Admin',
       userRole: 'admin',
-      action: 'Invited Employee',
-      details: `Sent invitation to ${inv.name} (${inv.email}) for ${inv.llcName}`,
+      action: inv.role === 'admin' ? 'Invited Admin' : 'Invited Employee',
+      details: `Sent ${inv.role} invitation to ${inv.name} (${inv.email})`,
       type: 'employee'
     });
 
@@ -856,7 +845,7 @@ export const InvitationService = {
     token: string,
     password: string,
     customData?: { phone?: string; area?: string; fallbackInvitation?: EmployeeInvitation }
-  ): { success: boolean; employee?: Employee; message: string } => {
+  ): { success: boolean; employee?: Employee; role?: UserRole; email?: string; message: string } => {
     let invitations = InvitationService.getInvitations();
     let invIndex = invitations.findIndex(i => i.token === token);
 
@@ -873,6 +862,34 @@ export const InvitationService = {
     const inv = invitations[invIndex];
     if (inv.status === 'Registered') {
       return { success: false, message: 'This invitation has already been registered.' };
+    }
+
+    // Handle Admin invitation registration
+    if (inv.role === 'admin') {
+      AuthService.registerAdmin(inv.name, inv.email);
+      AuthService.setCredential(inv.email, password);
+
+      invitations[invIndex] = {
+        ...inv,
+        status: 'Registered',
+        registeredAt: new Date().toISOString().split('T')[0]
+      };
+      saveToStorage(KEYS.INVITATIONS, invitations);
+
+      ActivityService.logActivity({
+        userName: inv.name,
+        userRole: 'admin',
+        action: 'Admin Account Registered',
+        details: `${inv.name} (${inv.email}) registered admin account via invite link`,
+        type: 'system'
+      });
+
+      return {
+        success: true,
+        role: 'admin',
+        email: inv.email,
+        message: 'Administrator registration complete! You can now log in.'
+      };
     }
 
     // 1. Create employee

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAppData } from '../../context/AppDataContext';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -21,11 +22,22 @@ import { AttendanceStatus } from '../../types';
 export const AttendanceManagementPage: React.FC = () => {
   const { attendance, employees } = useAppData();
   const { success } = useToast();
+  const [searchParams] = useSearchParams();
+
+  const initialStatus = searchParams.get('status') || 'All';
+  const initialDate = searchParams.get('date') || '';
 
   const [searchEmployee, setSearchEmployee] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState<string>('All');
+  const [selectedStatus, setSelectedStatus] = useState<string>(initialStatus);
   const [selectedLlc, setSelectedLlc] = useState<string>('All');
-  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [selectedDate, setSelectedDate] = useState<string>(initialDate);
+
+  useEffect(() => {
+    const paramStatus = searchParams.get('status');
+    const paramDate = searchParams.get('date');
+    if (paramStatus) setSelectedStatus(paramStatus);
+    if (paramDate !== null) setSelectedDate(paramDate);
+  }, [searchParams]);
 
   const llcList = ['All', ...Array.from(new Set(employees.map(e => e.llcName || 'Acme Solutions LLC')))];
 
@@ -51,9 +63,6 @@ export const AttendanceManagementPage: React.FC = () => {
         EmployeeName: r.employeeName,
         LLC: matchedEmp?.llcName || 'Acme Solutions LLC',
         Date: r.date,
-        CheckIn: r.checkIn || 'N/A',
-        CheckOut: r.checkOut || 'N/A',
-        WorkingHours: r.workingHours || 'N/A',
         Status: r.status,
         Notes: r.notes || ''
       };
@@ -70,7 +79,7 @@ export const AttendanceManagementPage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">Enterprise Attendance</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Monitor daily check-ins, punctuality, approved on-leave statuses, and work hours.
+            Monitor daily attendance statuses and approved on-leave statuses across your workforce.
           </p>
         </div>
 
@@ -146,9 +155,6 @@ export const AttendanceManagementPage: React.FC = () => {
                 <th className="px-5 py-3.5">Employee</th>
                 <th className="px-5 py-3.5">LLC Name</th>
                 <th className="px-5 py-3.5">Date</th>
-                <th className="px-5 py-3.5">Check-In</th>
-                <th className="px-5 py-3.5">Check-Out</th>
-                <th className="px-5 py-3.5">Working Hours</th>
                 <th className="px-5 py-3.5">Attendance Status</th>
                 <th className="px-5 py-3.5">Notes</th>
               </tr>
@@ -169,9 +175,6 @@ export const AttendanceManagementPage: React.FC = () => {
                         </td>
                         <td className="px-5 py-4 font-medium text-gray-600">{matchedEmp?.llcName || 'Acme Solutions LLC'}</td>
                         <td className="px-5 py-4 text-gray-600">{formatDate(item.date)}</td>
-                        <td className="px-5 py-4 font-medium text-gray-900">{item.checkIn || '—'}</td>
-                        <td className="px-5 py-4 font-medium text-gray-900">{item.checkOut || '—'}</td>
-                        <td className="px-5 py-4 text-gray-600">{item.workingHours || '—'}</td>
                         <td className="px-5 py-4">
                           <StatusBadge status={item.status} />
                         </td>

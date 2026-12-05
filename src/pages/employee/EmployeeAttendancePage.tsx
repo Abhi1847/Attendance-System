@@ -18,14 +18,10 @@ import {
 
 export const EmployeeAttendancePage: React.FC = () => {
   const { user } = useAuth();
-  const { attendance, markPresentToday } = useAppData();
-  const { success } = useToast();
+  const { attendance } = useAppData();
 
   const employeeId = user?.employeeId || 'EMP002';
   const myRecords = attendance.filter(a => a.employeeId === employeeId);
-  const todayStr = formatLocalDate(new Date());
-  const todayRecord = myRecords.find(a => a.date === todayStr);
-  const isPresentToday = todayRecord && (todayRecord.status === 'Present' || todayRecord.status === 'Late');
 
   const [filterMonth, setFilterMonth] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -50,22 +46,9 @@ export const EmployeeAttendancePage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">My Attendance Records</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            View daily check-in timestamps, working durations, and attendance status logs.
+            View daily attendance status logs.
           </p>
         </div>
-
-        {!isPresentToday && (
-          <button
-            onClick={() => {
-              const rec = markPresentToday(employeeId, user?.name || 'Employee');
-              success(`Checked in as Present at ${rec.checkIn}`);
-            }}
-            className="inline-flex items-center px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
-          >
-            <CheckCircle2 className="w-4 h-4 mr-1.5" />
-            Mark Present Today
-          </button>
-        )}
       </div>
 
       {/* Metrics Row */}
@@ -115,9 +98,6 @@ export const EmployeeAttendancePage: React.FC = () => {
             <thead className="bg-gray-50/70 text-gray-600 font-semibold uppercase tracking-wider text-[11px] border-b border-gray-100">
               <tr>
                 <th className="px-5 py-3.5">Date</th>
-                <th className="px-5 py-3.5">Check In</th>
-                <th className="px-5 py-3.5">Check Out</th>
-                <th className="px-5 py-3.5">Working Hours</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5">Notes</th>
               </tr>
@@ -126,9 +106,6 @@ export const EmployeeAttendancePage: React.FC = () => {
               {filteredRecords.map(item => (
                 <tr key={item.id} className="hover:bg-gray-50/50">
                   <td className="px-5 py-4 font-semibold text-gray-900">{formatDate(item.date)}</td>
-                  <td className="px-5 py-4 font-medium text-gray-800">{item.checkIn || '—'}</td>
-                  <td className="px-5 py-4 font-medium text-gray-800">{item.checkOut || '—'}</td>
-                  <td className="px-5 py-4 text-gray-600">{item.workingHours || '—'}</td>
                   <td className="px-5 py-4">
                     <StatusBadge status={item.status} />
                   </td>

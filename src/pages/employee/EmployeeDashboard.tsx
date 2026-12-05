@@ -23,8 +23,7 @@ import { useNavigate } from 'react-router-dom';
 
 export const EmployeeDashboard: React.FC = () => {
   const { user } = useAuth();
-  const { leaveRequests, attendance, getEmployeeBalance, markPresentToday } = useAppData();
-  const { success } = useToast();
+  const { leaveRequests, attendance, getEmployeeBalance } = useAppData();
   const navigate = useNavigate();
 
   const employeeId = user?.employeeId || 'EMP002';
@@ -46,12 +45,6 @@ export const EmployeeDashboard: React.FC = () => {
   // Today's attendance
   const todayStr = formatLocalDate(new Date());
   const todayRecord = myAttendance.find(a => a.date === todayStr);
-  const isPresentToday = todayRecord && (todayRecord.status === 'Present' || todayRecord.status === 'Late');
-
-  const handleCheckInToday = () => {
-    const rec = markPresentToday(employeeId, user?.name || 'Employee');
-    success(`Marked Present for today at ${rec.checkIn}!`);
-  };
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -72,21 +65,12 @@ export const EmployeeDashboard: React.FC = () => {
             <span>Today: {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</span>
             <span>•</span>
             <span className="flex items-center text-emerald-400 font-semibold">
-              Today&apos;s Status: {todayRecord ? `${todayRecord.status}${todayRecord.checkIn ? ` (${todayRecord.checkIn})` : ''}` : 'Not Checked In'}
+              Today&apos;s Status: {todayRecord ? todayRecord.status : 'Present'}
             </span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {!isPresentToday && (
-            <button
-              onClick={handleCheckInToday}
-              className="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-lg shadow-emerald-600/30 flex items-center space-x-2"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Mark Present Today</span>
-            </button>
-          )}
           <button
             onClick={() => navigate('/employee/apply-leave')}
             className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition shadow-lg shadow-blue-600/30 flex items-center space-x-2"
@@ -147,7 +131,7 @@ export const EmployeeDashboard: React.FC = () => {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-gray-900">Attendance Statistics</h3>
-            <p className="text-xs text-gray-400">Recent check-in and punctuality summary</p>
+            <p className="text-xs text-gray-400">Recent attendance and punctuality summary</p>
           </div>
           <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
             {attendanceRate}% Punctuality Rate

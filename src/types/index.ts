@@ -77,9 +77,6 @@ export interface AttendanceRecord {
   employeeName: string;
   department: string;
   date: string; // YYYY-MM-DD
-  checkIn?: string;
-  checkOut?: string;
-  workingHours?: string;
   status: AttendanceStatus;
   notes?: string;
 }

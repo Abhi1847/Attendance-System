@@ -25,7 +25,7 @@ import { LeaveRequest } from '../../types';
 
 export const EmployeeLeaveHistoryPage: React.FC = () => {
   const { user } = useAuth();
-  const { leaveRequests, attendance, getEmployeeBalance, cancelLeave, initiateCancelLeave, markPresentToday } = useAppData();
+  const { leaveRequests, attendance, getEmployeeBalance, cancelLeave, initiateCancelLeave } = useAppData();
   const { success, error } = useToast();
 
   const employeeId = user?.employeeId || 'EMP002';
@@ -85,19 +85,6 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
             Review status updates, LLC replacements, or initiate same-day leave cancellation until 6:00 PM if Present.
           </p>
         </div>
-
-        {hasActiveLeaveToday && !isPresentToday && (
-          <button
-            onClick={() => {
-              const rec = markPresentToday(employeeId, user?.name || 'Employee');
-              success(`Marked Present today at ${rec.checkIn}. Same-day cancellation is now unlocked until 6:00 PM.`);
-            }}
-            className="inline-flex items-center px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
-          >
-            <CheckCircle2 className="w-4 h-4 mr-1.5" />
-            Mark Present Today
-          </button>
-        )}
       </div>
 
       {hasActiveLeaveToday && (
@@ -113,9 +100,9 @@ export const EmployeeLeaveHistoryPage: React.FC = () => {
             <span>
               {isPresentToday
                 ? isBefore6PM
-                  ? `You are marked Present today (${todayAttendance?.checkIn || 'Today'}). You can initiate a same-day cancel leave request until 6:00 PM.`
+                  ? 'You are marked Present today. You can initiate a same-day cancel leave request until 6:00 PM.'
                   : 'Same-day cancellation window has closed (6:00 PM cutoff passed for today).'
-                : 'You have a leave covering today. If you report to work today, click "Mark Present Today" before 6:00 PM to initiate leave cancellation.'}
+                : 'You have a leave covering today. If you are marked Present on the same day, you can initiate leave cancellation until 6:00 PM.'}
             </span>
           </div>
         </div>

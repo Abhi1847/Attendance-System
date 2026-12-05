@@ -29,7 +29,7 @@ export const StatCard: React.FC<StatCardProps> = ({
     <div
       onClick={onClick}
       className={`bg-white rounded-2xl p-5 border border-gray-100 shadow-xs hover:shadow-md transition-all duration-200 ${
-        onClick ? 'cursor-pointer' : ''
+        onClick ? 'cursor-pointer hover:border-blue-200' : ''
       }`}
     >
       <div className="flex items-start justify-between">

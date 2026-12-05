@@ -31,11 +31,16 @@ export const LeaveManagementPage: React.FC = () => {
   const [modalAction, setModalAction] = useState<'approve' | 'reject' | 'approveCancel' | 'rejectCancel' | 'view' | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
 
-  const filteredRequests = leaveRequests.filter(req => {
+  const pendingQueue = leaveRequests.filter(
+    req => req.status === 'Pending' || req.status === 'Cancellation Requested'
+  );
+  const cancellationCount = pendingQueue.filter(r => r.status === 'Cancellation Requested').length;
+
+  const filteredRequests = pendingQueue.filter(req => {
     const matchesStatus = filterStatus === 'All' || req.status === filterStatus;
     const matchesSearch =
       req.employeeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    req.id.toLowerCase().includes(searchTerm.toLowerCase());
+      req.id.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesStatus && matchesSearch;
   });
 
@@ -97,7 +102,7 @@ export const LeaveManagementPage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">Leave Approvals & Requests</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Evaluate, approve, or reject team leave applications. Approved leaves automatically deduct balances with priority ordering.
+            Evaluate, approve, or decline pending leave requests. Approved and declined leaves are recorded in Leave History.
           </p>
         </div>
       </div>
@@ -115,23 +120,29 @@ export const LeaveManagementPage: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center space-x-2 overflow-x-auto">
-          <span className="text-xs text-gray-500 font-medium whitespace-nowrap">Status Filter:</span>
-          <div className="flex space-x-1 bg-gray-100 p-1 rounded-xl text-xs font-semibold">
-            {['All', 'Pending', 'Cancellation Requested', 'Approved', 'Rejected', 'Cancelled'].map(st => (
-              <button
-                key={st}
-                onClick={() => setFilterStatus(st)}
-                className={`px-3 py-1.5 rounded-lg transition whitespace-nowrap ${filterStatus === st
-                  ? 'bg-white text-blue-700 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900'
-                  }`}
-              >
-                {st}
-              </button>
-            ))}
+        {cancellationCount > 0 ? (
+          <div className="flex items-center space-x-2 overflow-x-auto">
+            <span className="text-xs text-gray-500 font-medium whitespace-nowrap">Queue Filter:</span>
+            <div className="flex space-x-1 bg-gray-100 p-1 rounded-xl text-xs font-semibold">
+              {['All', 'Pending', 'Cancellation Requested'].map(st => (
+                <button
+                  key={st}
+                  onClick={() => setFilterStatus(st)}
+                  className={`px-3 py-1.5 rounded-lg transition whitespace-nowrap ${filterStatus === st
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-gray-500 hover:text-gray-900'
+                    }`}
+                >
+                  {st === 'All' ? 'All Pending' : st}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <span className="inline-flex items-center px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
+            Pending Only ({filteredRequests.length})
+          </span>
+        )}
       </div>
 
       {/* Requests Table */}

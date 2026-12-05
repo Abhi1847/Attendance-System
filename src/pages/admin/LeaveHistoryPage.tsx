@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAppData } from '../../context/AppDataContext';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -20,14 +21,30 @@ import {
 export const LeaveHistoryPage: React.FC = () => {
   const { leaveRequests } = useAppData();
   const { success } = useToast();
+  const [searchParams] = useSearchParams();
 
+  const initialStatus = searchParams.get('status');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState('All');
-  const [selectedStatus, setSelectedStatus] = useState('All');
+  const [selectedStatus, setSelectedStatus] = useState(
+    initialStatus === 'Approved' || initialStatus === 'Rejected' ? initialStatus : 'All'
+  );
+
+  useEffect(() => {
+    const paramStatus = searchParams.get('status');
+    if (paramStatus === 'Approved' || paramStatus === 'Rejected') {
+      setSelectedStatus(paramStatus);
+    } else if (paramStatus === 'All') {
+      setSelectedStatus('All');
+    }
+  }, [searchParams]);
 
   const leaveTypes = ['All', 'Annual', 'Unpaid'];
 
   const filteredHistory = leaveRequests.filter(r => {
+    const isResolvedHistory = r.status === 'Approved' || r.status === 'Rejected';
+    if (!isResolvedHistory) return false;
+
     const matchesSearch =
       r.employeeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       r.id.toLowerCase().includes(searchTerm.toLowerCase());
@@ -68,7 +85,7 @@ export const LeaveHistoryPage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">Enterprise Leave History</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Full audit log of all leave applications across the organization with status progressions.
+            History of approved and declined leave applications across the organization.
           </p>
         </div>
 
@@ -114,12 +131,9 @@ export const LeaveHistoryPage: React.FC = () => {
             onChange={e => setSelectedStatus(e.target.value)}
             className="w-full px-3 py-2 rounded-xl text-xs border border-gray-200 bg-gray-50/50 font-medium focus:outline-none focus:border-blue-600"
           >
-            <option value="All">All Statuses</option>
+            <option value="All">All (Approved &amp; Declined)</option>
             <option value="Approved">Approved</option>
-            <option value="Pending">Pending</option>
-            <option value="Cancellation Requested">Cancellation Requested</option>
-            <option value="Rejected">Rejected</option>
-            <option value="Cancelled">Cancelled</option>
+            <option value="Rejected">Declined (Rejected)</option>
           </select>
         </div>
       </div>

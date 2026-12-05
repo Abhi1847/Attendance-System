@@ -7,9 +7,9 @@ import { AuthService } from '../../services/mock/storageService';
 import { Sparkles, Shield, User, Lock, Mail, ArrowRight, CheckCircle2, KeyRound, AlertCircle } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
-  const [email, setEmail] = useState('admin@demo.com');
-  const [password, setPassword] = useState('admin123');
-  const [role, setRole] = useState<'admin' | 'employee'>('admin');
+  const [email, setEmail] = useState('employee@demo.com');
+  const [password, setPassword] = useState('employee123');
+  const [role, setRole] = useState<'admin' | 'employee'>('employee');
   const [loading, setLoading] = useState(false);
 
   const { login } = useAuth();
@@ -58,9 +58,15 @@ export const LoginPage: React.FC = () => {
 
       // Validate credentials
       if (role === 'admin') {
-        const expected = registeredCreds['admin@demo.com'] || 'admin123';
-        if (userEmailKey !== 'admin@demo.com' || password !== expected) {
-          error(`Invalid Admin credentials. Use admin@demo.com / ${expected}`);
+        const admins = AuthService.getRegisteredAdmins();
+        const isValidAdminEmail = userEmailKey === 'admin@demo.com' || Boolean(admins[userEmailKey]);
+        const expected = registeredCreds[userEmailKey] || (userEmailKey === 'admin@demo.com' ? 'admin123' : '');
+        if (!isValidAdminEmail || !expected || password !== expected) {
+          error(
+            userEmailKey === 'admin@demo.com'
+              ? `Invalid Admin credentials. Use admin@demo.com / ${expected || 'admin123'}`
+              : 'Invalid Admin credentials. Verify your email and password.'
+          );
           setLoading(false);
           return;
         }
@@ -113,17 +119,6 @@ export const LoginPage: React.FC = () => {
           <div className="grid grid-cols-2 gap-2 p-1.5 bg-gray-100 rounded-2xl mb-6">
             <button
               type="button"
-              onClick={() => handleSelectRole('admin')}
-              className={`flex items-center justify-center space-x-2 py-2.5 rounded-xl text-xs font-bold transition-all ${role === 'admin'
-                  ? 'bg-white text-blue-700 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-900'
-                }`}
-            >
-              <Shield className="w-4 h-4" />
-              <span>Admin Portal</span>
-            </button>
-            <button
-              type="button"
               onClick={() => handleSelectRole('employee')}
               className={`flex items-center justify-center space-x-2 py-2.5 rounded-xl text-xs font-bold transition-all ${role === 'employee'
                   ? 'bg-white text-blue-700 shadow-sm'
@@ -132,6 +127,17 @@ export const LoginPage: React.FC = () => {
             >
               <User className="w-4 h-4" />
               <span>Employee Portal</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectRole('admin')}
+              className={`flex items-center justify-center space-x-2 py-2.5 rounded-xl text-xs font-bold transition-all ${role === 'admin'
+                  ? 'bg-white text-blue-700 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-900'
+                }`}
+            >
+              <Shield className="w-4 h-4" />
+              <span>Admin Portal</span>
             </button>
           </div>
 
@@ -197,16 +203,6 @@ export const LoginPage: React.FC = () => {
             </p>
             <div className="space-y-1.5 text-xs text-gray-600">
               <div
-                onClick={() => handleSelectRole('admin')}
-                className="flex items-center justify-between p-2 rounded-lg bg-gray-50 hover:bg-blue-50/50 cursor-pointer transition border border-gray-100"
-              >
-                <div>
-                  <span className="font-semibold text-gray-800">Admin: </span>
-                  <span className="text-gray-500">admin@demo.com</span>
-                </div>
-                <span className="text-[10px] font-mono text-gray-400">admin123</span>
-              </div>
-              <div
                 onClick={() => handleSelectRole('employee')}
                 className="flex items-center justify-between p-2 rounded-lg bg-gray-50 hover:bg-blue-50/50 cursor-pointer transition border border-gray-100"
               >
@@ -215,6 +211,16 @@ export const LoginPage: React.FC = () => {
                   <span className="text-gray-500">employee@demo.com</span>
                 </div>
                 <span className="text-[10px] font-mono text-gray-400">employee123</span>
+              </div>
+              <div
+                onClick={() => handleSelectRole('admin')}
+                className="flex items-center justify-between p-2 rounded-lg bg-gray-50 hover:bg-blue-50/50 cursor-pointer transition border border-gray-100"
+              >
+                <div>
+                  <span className="font-semibold text-gray-800">Admin: </span>
+                  <span className="text-gray-500">admin@demo.com</span>
+                </div>
+                <span className="text-[10px] font-mono text-gray-400">admin123</span>
               </div>
             </div>
 

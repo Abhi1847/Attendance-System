@@ -99,13 +99,14 @@ export const RegisterPage: React.FC = () => {
         area,
         fallbackInvitation: invitation
       });
-      if (res.success && res.employee) {
+      if (res.success && (res.employee || res.role === 'admin')) {
         setIsSuccess(true);
         success('Account registered successfully!');
-        // Automatically log them in as an employee
-        await login(res.employee.email, 'employee', password);
+        const targetRole = res.role || invitation.role || 'employee';
+        const targetEmail = res.email || res.employee?.email || invitation.email;
+        await login(targetEmail, targetRole, password);
         setTimeout(() => {
-          navigate('/employee/dashboard');
+          navigate(targetRole === 'admin' ? '/admin/dashboard' : '/employee/dashboard');
         }, 1500);
       } else {
         error(res.message);
@@ -173,8 +174,14 @@ export const RegisterPage: React.FC = () => {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 shadow-xl shadow-blue-500/30 mb-3">
             <Sparkles className="w-7 h-7 text-white" />
           </div>
-          <h2 className="text-3xl font-extrabold text-white tracking-tight">Complete Employee Registration</h2>
-          <p className="text-sm text-slate-400 mt-1">Accept your company invitation and set up your account</p>
+          <h2 className="text-3xl font-extrabold text-white tracking-tight">
+            {invitation?.role === 'admin' ? 'Complete Admin Registration' : 'Complete Employee Registration'}
+          </h2>
+          <p className="text-sm text-slate-400 mt-1">
+            {invitation?.role === 'admin'
+              ? 'Accept your administrator invitation and set up your portal access'
+              : 'Accept your company invitation and set up your account'}
+          </p>
         </div>
 
         {/* Card */}
@@ -185,11 +192,18 @@ export const RegisterPage: React.FC = () => {
                 <UserCheck className="w-4 h-4" />
               </div>
               <div className="text-xs">
-                <span className="font-bold text-blue-950 block text-sm">{invitation?.name}</span>
-                <span className="text-blue-700 font-medium block">{invitation?.email}</span>
-                <span className="text-gray-500 block mt-1">
-                  Assigned to: <b className="text-gray-800">{invitation?.llcName}</b> • Location: <b className="text-gray-800">{invitation?.jobLocation}</b>
+                <span className="font-bold text-blue-950 block text-sm">
+                  {invitation?.name}
+                  <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 uppercase">
+                    {invitation?.role === 'admin' ? 'Administrator' : 'Employee'}
+                  </span>
                 </span>
+                <span className="text-blue-700 font-medium block">{invitation?.email}</span>
+                {invitation?.role !== 'admin' && (
+                  <span className="text-gray-500 block mt-1">
+                    Assigned to: <b className="text-gray-800">{invitation?.llcName}</b> • Location: <b className="text-gray-800">{invitation?.jobLocation}</b>
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -225,35 +239,37 @@ export const RegisterPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-semibold text-gray-700 block mb-1">Contact Phone</label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={phone}
-                    onChange={e => setPhone(e.target.value)}
-                    placeholder="+1 (555) 000-0000"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600"
-                  />
+            {invitation?.role !== 'admin' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-gray-700 block mb-1">Contact Phone</label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={phone}
+                      onChange={e => setPhone(e.target.value)}
+                      placeholder="+1 (555) 000-0000"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="text-xs font-semibold text-gray-700 block mb-1">Area / Division</label>
-                <div className="relative">
-                  <MapPin className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={area}
-                    onChange={e => setArea(e.target.value)}
-                    placeholder="Headquarters"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600"
-                  />
+                <div>
+                  <label className="text-xs font-semibold text-gray-700 block mb-1">Area / Division</label>
+                  <div className="relative">
+                    <MapPin className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={area}
+                      onChange={e => setArea(e.target.value)}
+                      placeholder="Headquarters"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <button
               type="submit"

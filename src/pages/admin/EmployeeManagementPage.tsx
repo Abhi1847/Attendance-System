@@ -30,7 +30,8 @@ import {
   ExternalLink,
   MoreVertical,
   Edit3,
-  Save
+  Save,
+  ShieldPlus
 } from 'lucide-react';
 import { Employee, EmployeeInvitation } from '../../types';
 import { getLeaveSummary } from '../../utils/leaveCalculations';
@@ -59,6 +60,7 @@ export const EmployeeManagementPage: React.FC = () => {
 
   // Invite Modal state
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteRole, setInviteRole] = useState<'employee' | 'admin'>('employee');
   const [inviteName, setInviteName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteLlcName, setInviteLlcName] = useState('Acme Solutions LLC');
@@ -193,14 +195,14 @@ export const EmployeeManagementPage: React.FC = () => {
     const newInv = inviteEmployee({
       name: inviteName.trim(),
       email: inviteEmail.trim(),
-      llcName: inviteLlcName.trim() || 'Acme Solutions LLC',
-      jobLocation: inviteJobLocation.trim() || 'California, US',
-      role: 'employee'
+      llcName: inviteRole === 'admin' ? 'Corporate Admin' : (inviteLlcName.trim() || 'Acme Solutions LLC'),
+      jobLocation: inviteRole === 'admin' ? 'HQ' : (inviteJobLocation.trim() || 'California, US'),
+      role: inviteRole
     });
 
     const fullUrl = generateInviteUrl(newInv);
     setCreatedInviteLink(fullUrl);
-    success(`Invitation generated for ${newInv.name}! Share the link with them to register.`);
+    success(`${inviteRole === 'admin' ? 'Admin' : 'Employee'} invitation generated for ${newInv.name}! Share the link with them to register.`);
   };
 
   const handleCopyLink = (linkToCopy?: string) => {
@@ -243,16 +245,32 @@ export const EmployeeManagementPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
+              setInviteRole('employee');
               setCreatedInviteLink('');
+              setInviteName('');
+              setInviteEmail('');
               setInviteModalOpen(true);
             }}
             className="inline-flex items-center px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm shadow-blue-600/30 transition"
           >
             <UserPlus className="w-4 h-4 mr-1.5" />
             Invite Employee
+          </button>
+          <button
+            onClick={() => {
+              setInviteRole('admin');
+              setCreatedInviteLink('');
+              setInviteName('');
+              setInviteEmail('');
+              setInviteModalOpen(true);
+            }}
+            className="inline-flex items-center px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition"
+          >
+            <ShieldPlus className="w-4 h-4 mr-1.5 text-blue-400" />
+            Invite Admin
           </button>
           <button
             onClick={handleExportCSV}
@@ -421,22 +439,37 @@ export const EmployeeManagementPage: React.FC = () => {
               <h3 className="text-sm font-bold text-gray-900">Sent Invitations</h3>
               <p className="text-xs text-gray-500">Employees accept invitation links to set their own passwords and activate accounts.</p>
             </div>
-            <button
-              onClick={() => {
-                setCreatedInviteLink('');
-                setInviteModalOpen(true);
-              }}
-              className="inline-flex items-center px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
-            >
-              <UserPlus className="w-3.5 h-3.5 mr-1" />
-              New Invitation
-            </button>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={() => {
+                  setInviteRole('employee');
+                  setCreatedInviteLink('');
+                  setInviteModalOpen(true);
+                }}
+                className="inline-flex items-center px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+              >
+                <UserPlus className="w-3.5 h-3.5 mr-1" />
+                Invite Employee
+              </button>
+              <button
+                onClick={() => {
+                  setInviteRole('admin');
+                  setCreatedInviteLink('');
+                  setInviteModalOpen(true);
+                }}
+                className="inline-flex items-center px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+              >
+                <ShieldPlus className="w-3.5 h-3.5 mr-1 text-blue-400" />
+                Invite Admin
+              </button>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-gray-50/70 text-gray-600 font-semibold uppercase tracking-wider text-[11px] border-b border-gray-100">
                 <tr>
                   <th className="px-5 py-3.5">Candidate Name</th>
+                  <th className="px-5 py-3.5">Role</th>
                   <th className="px-5 py-3.5">Email</th>
                   <th className="px-5 py-3.5">Assigned LLC</th>
                   <th className="px-5 py-3.5">Job Location</th>
@@ -451,6 +484,17 @@ export const EmployeeManagementPage: React.FC = () => {
                   return (
                     <tr key={inv.id} className="hover:bg-gray-50/60 transition">
                       <td className="px-5 py-4 font-bold text-gray-900">{inv.name}</td>
+                      <td className="px-5 py-4">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            inv.role === 'admin'
+                              ? 'bg-slate-900 text-white'
+                              : 'bg-blue-50 text-blue-700 border border-blue-200'
+                          }`}
+                        >
+                          {inv.role}
+                        </span>
+                      </td>
                       <td className="px-5 py-4 text-gray-600 font-mono">{inv.email}</td>
                       <td className="px-5 py-4 font-semibold text-gray-900">{inv.llcName}</td>
                       <td className="px-5 py-4 text-gray-600">{inv.jobLocation}</td>
@@ -483,8 +527,8 @@ export const EmployeeManagementPage: React.FC = () => {
                 })}
                 {invitations.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-8 text-center text-gray-400">
-                      No invitations generated yet. Click "Invite Employee" to invite a team member.
+                    <td colSpan={8} className="px-6 py-8 text-center text-gray-400">
+                      No invitations generated yet. Click &quot;Invite Employee&quot; or &quot;Invite Admin&quot; to send an onboarding link.
                     </td>
                   </tr>
                 )}
@@ -701,9 +745,7 @@ export const EmployeeManagementPage: React.FC = () => {
                           <tr>
                             <th className="p-2.5">Date</th>
                             <th className="p-2.5">Status</th>
-                            <th className="p-2.5">In</th>
-                            <th className="p-2.5">Out</th>
-                            <th className="p-2.5">Hours</th>
+                            <th className="p-2.5">Notes</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
@@ -711,13 +753,11 @@ export const EmployeeManagementPage: React.FC = () => {
                             <tr key={a.id}>
                               <td className="p-2.5 font-medium">{a.date}</td>
                               <td className="p-2.5"><StatusBadge status={a.status} /></td>
-                              <td className="p-2.5">{a.checkIn || '—'}</td>
-                              <td className="p-2.5">{a.checkOut || '—'}</td>
-                              <td className="p-2.5">{a.workingHours || '—'}</td>
+                              <td className="p-2.5 text-gray-500">{a.notes || '—'}</td>
                             </tr>
                           ))}
                           {employeeAttendance.length === 0 && (
-                            <tr><td colSpan={5} className="p-4 text-center text-gray-400">No attendance logs available.</td></tr>
+                            <tr><td colSpan={3} className="p-4 text-center text-gray-400">No attendance logs available.</td></tr>
                           )}
                         </tbody>
                       </table>
@@ -790,13 +830,21 @@ export const EmployeeManagementPage: React.FC = () => {
             />
             <div className="relative w-full max-w-lg rounded-2xl bg-white text-left shadow-2xl transition-all border border-gray-100 p-6 z-10 animate-fade-in">
               <div className="flex items-center space-x-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0">
-                  <UserPlus className="w-5 h-5" />
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                    inviteRole === 'admin' ? 'bg-slate-900 text-blue-400' : 'bg-blue-100 text-blue-600'
+                  }`}
+                >
+                  {inviteRole === 'admin' ? <ShieldPlus className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-gray-900">Invite Employee to Portal</h3>
+                  <h3 className="text-base font-bold text-gray-900">
+                    {inviteRole === 'admin' ? 'Invite Administrator to Portal' : 'Invite Employee to Portal'}
+                  </h3>
                   <p className="text-xs text-gray-500">
-                    Generate an onboarding link. The employee will register their account and set their own password.
+                    {inviteRole === 'admin'
+                      ? 'Generate an admin onboarding link. The invited administrator will set their own password and gain admin access.'
+                      : 'Generate an onboarding link. The employee will register their account and set their own password.'}
                   </p>
                 </div>
               </div>
@@ -804,7 +852,9 @@ export const EmployeeManagementPage: React.FC = () => {
               {!createdInviteLink ? (
                 <form onSubmit={handleCreateInvite} className="space-y-3.5">
                   <div>
-                    <label className="text-xs font-semibold text-gray-700 block mb-1">Employee Full Name</label>
+                    <label className="text-xs font-semibold text-gray-700 block mb-1">
+                      {inviteRole === 'admin' ? 'Administrator Full Name' : 'Employee Full Name'}
+                    </label>
                     <input
                       type="text"
                       required
@@ -827,29 +877,31 @@ export const EmployeeManagementPage: React.FC = () => {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-xs font-semibold text-gray-700 block mb-1">LLC Name</label>
-                      <input
-                        type="text"
-                        value={inviteLlcName}
-                        onChange={e => setInviteLlcName(e.target.value)}
-                        placeholder="Acme Solutions LLC"
-                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600"
-                      />
+                  {inviteRole !== 'admin' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs font-semibold text-gray-700 block mb-1">LLC Name</label>
+                        <input
+                          type="text"
+                          value={inviteLlcName}
+                          onChange={e => setInviteLlcName(e.target.value)}
+                          placeholder="Acme Solutions LLC"
+                          className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-gray-700 block mb-1">Job Location (Max 15)</label>
+                        <input
+                          type="text"
+                          maxLength={15}
+                          value={inviteJobLocation}
+                          onChange={e => setInviteJobLocation(e.target.value.slice(0, 15))}
+                          placeholder="California, US"
+                          className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="text-xs font-semibold text-gray-700 block mb-1">Job Location (Max 15)</label>
-                      <input
-                        type="text"
-                        maxLength={15}
-                        value={inviteJobLocation}
-                        onChange={e => setInviteJobLocation(e.target.value.slice(0, 15))}
-                        placeholder="California, US"
-                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-blue-600"
-                      />
-                    </div>
-                  </div>
+                  )}
 
                   <div className="flex items-center justify-end space-x-2 pt-3 border-t border-gray-100">
                     <button

@@ -145,8 +145,8 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* 6 Key Statistics Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      {/* 5 Key Statistics Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <StatCard
           title="Total Staff"
           value={totalEmployees}
@@ -154,6 +154,7 @@ export const AdminDashboard: React.FC = () => {
           icon={Users}
           iconColor="text-blue-600"
           iconBg="bg-blue-50"
+          onClick={() => navigate('/admin/employees')}
         />
         <StatCard
           title="Present Today"
@@ -163,6 +164,7 @@ export const AdminDashboard: React.FC = () => {
           iconColor="text-emerald-600"
           iconBg="bg-emerald-50"
           trend={{ value: '3.2%', isPositive: true }}
+          onClick={() => navigate('/admin/attendance?status=Present')}
         />
         <StatCard
           title="On Leave Today"
@@ -171,6 +173,7 @@ export const AdminDashboard: React.FC = () => {
           icon={CalendarDays}
           iconColor="text-purple-600"
           iconBg="bg-purple-50"
+          onClick={() => navigate('/admin/attendance?status=On Leave')}
         />
         <StatCard
           title="Pending Requests"
@@ -179,6 +182,7 @@ export const AdminDashboard: React.FC = () => {
           icon={Clock}
           iconColor="text-amber-600"
           iconBg="bg-amber-50"
+          onClick={() => navigate('/admin/leave-requests')}
         />
         <StatCard
           title="Approved Leaves"
@@ -187,6 +191,7 @@ export const AdminDashboard: React.FC = () => {
           icon={CheckCircle2}
           iconColor="text-teal-600"
           iconBg="bg-teal-50"
+          onClick={() => navigate('/admin/leave-history?status=Approved')}
         />
       </div>
 

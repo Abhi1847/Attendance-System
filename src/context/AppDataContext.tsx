@@ -8,7 +8,8 @@ import {
   SystemSettings,
   ActivityLog,
   EmployeeInvitation,
-  PasswordChangeRequest
+  PasswordChangeRequest,
+  UserRole
 } from '../types';
 import {
   EmployeeService,
@@ -40,7 +41,6 @@ interface AppDataContextType {
   initiateCancelLeave: (requestId: string, employeeId: string, reason?: string) => { success: boolean; message: string };
   approveLeaveCancellation: (requestId: string, reviewerName?: string) => { success: boolean; message: string };
   rejectLeaveCancellation: (requestId: string, reason: string, reviewerName?: string) => boolean;
-  markPresentToday: (employeeId: string, employeeName: string) => AttendanceRecord;
   updateEmployeeDetails: (
     employeeId: string,
     updates: {
@@ -60,7 +60,7 @@ interface AppDataContextType {
   deleteDocument: (id: string) => boolean;
   getEmployeeBalance: (empId: string) => LeaveBalance;
   inviteEmployee: (inv: Omit<EmployeeInvitation, 'id' | 'token' | 'status' | 'invitedAt'>) => EmployeeInvitation;
-  acceptInvitationAndRegister: (token: string, password: string, customData?: { phone?: string; area?: string; fallbackInvitation?: EmployeeInvitation }) => { success: boolean; employee?: Employee; message: string };
+  acceptInvitationAndRegister: (token: string, password: string, customData?: { phone?: string; area?: string; fallbackInvitation?: EmployeeInvitation }) => { success: boolean; employee?: Employee; role?: UserRole; email?: string; message: string };
   importInvitationIfMissing: (inv: EmployeeInvitation) => void;
   requestPasswordChange: (employeeId: string, employeeName: string, email: string, reason?: string) => PasswordChangeRequest;
   approvePasswordChange: (requestId: string, tempPassword?: string) => boolean;
@@ -142,12 +142,6 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const rejectLeaveCancellation = (requestId: string, reason: string, reviewerName: string = 'Admin') => {
     const res = LeaveService.rejectCancellationRequest(requestId, reason, reviewerName);
-    loadAll();
-    return res;
-  };
-
-  const markPresentToday = (employeeId: string, employeeName: string) => {
-    const res = AttendanceService.markPresentToday(employeeId, employeeName);
     loadAll();
     return res;
   };
@@ -258,7 +252,6 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         initiateCancelLeave,
         approveLeaveCancellation,
         rejectLeaveCancellation,
-        markPresentToday,
         updateEmployeeDetails,
         createLeaveRequest,
         addDocument,

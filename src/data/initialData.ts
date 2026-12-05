@@ -375,22 +375,22 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequest[] = [
 ];
 
 export const INITIAL_ATTENDANCE: AttendanceRecord[] = [
-  { id: 'ATT-001', employeeId: 'EMP001', employeeName: 'John Smith', department: 'Engineering', date: '2026-11-13', checkIn: '09:05 AM', checkOut: '06:10 PM', workingHours: '9h 05m', status: 'Present' },
-  { id: 'ATT-002', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-13', checkIn: '09:00 AM', checkOut: '06:00 PM', workingHours: '9h 00m', status: 'Present' },
-  { id: 'ATT-003', employeeId: 'EMP003', employeeName: 'Michael Brown', department: 'Engineering', date: '2026-11-13', checkIn: '09:45 AM', checkOut: '06:45 PM', workingHours: '9h 00m', status: 'Late' },
-  { id: 'ATT-004', employeeId: 'EMP004', employeeName: 'Emily Davis', department: 'Human Resources', date: '2026-11-13', checkIn: '08:55 AM', checkOut: '05:55 PM', workingHours: '9h 00m', status: 'Present' },
-  { id: 'ATT-005', employeeId: 'EMP005', employeeName: 'Alex Wilson', department: 'Marketing', date: '2026-11-13', checkIn: '09:15 AM', checkOut: '06:15 PM', workingHours: '9h 00m', status: 'Present' },
-  { id: 'ATT-006', employeeId: 'EMP006', employeeName: 'David Miller', department: 'Finance', date: '2026-11-13', checkIn: '09:00 AM', checkOut: '05:30 PM', workingHours: '8h 30m', status: 'Present' },
-  { id: 'ATT-007', employeeId: 'EMP007', employeeName: 'Jessica Taylor', department: 'Customer Success', date: '2026-11-13', checkIn: '09:02 AM', checkOut: '06:02 PM', workingHours: '9h 00m', status: 'Present' },
+  { id: 'ATT-001', employeeId: 'EMP001', employeeName: 'John Smith', department: 'Engineering', date: '2026-11-13', status: 'Present' },
+  { id: 'ATT-002', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-13', status: 'Present' },
+  { id: 'ATT-003', employeeId: 'EMP003', employeeName: 'Michael Brown', department: 'Engineering', date: '2026-11-13', status: 'Late' },
+  { id: 'ATT-004', employeeId: 'EMP004', employeeName: 'Emily Davis', department: 'Human Resources', date: '2026-11-13', status: 'Present' },
+  { id: 'ATT-005', employeeId: 'EMP005', employeeName: 'Alex Wilson', department: 'Marketing', date: '2026-11-13', status: 'Present' },
+  { id: 'ATT-006', employeeId: 'EMP006', employeeName: 'David Miller', department: 'Finance', date: '2026-11-13', status: 'Present' },
+  { id: 'ATT-007', employeeId: 'EMP007', employeeName: 'Jessica Taylor', department: 'Customer Success', date: '2026-11-13', status: 'Present' },
   { id: 'ATT-008', employeeId: 'EMP008', employeeName: 'Daniel Wilson', department: 'Engineering', date: '2026-11-13', status: 'On Leave', notes: 'Approved Annual Leave' },
-  { id: 'ATT-009', employeeId: 'EMP009', employeeName: 'Sophia Martinez', department: 'Product Design', date: '2026-11-13', checkIn: '09:10 AM', checkOut: '06:10 PM', workingHours: '9h 00m', status: 'Present' },
+  { id: 'ATT-009', employeeId: 'EMP009', employeeName: 'Sophia Martinez', department: 'Product Design', date: '2026-11-13', status: 'Present' },
   { id: 'ATT-010', employeeId: 'EMP010', employeeName: 'Ryan Anderson', department: 'Sales', date: '2026-11-13', status: 'Absent', notes: 'Unnotified absence' },
 
   // Previous day sample
-  { id: 'ATT-011', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-12', checkIn: '08:58 AM', checkOut: '06:05 PM', workingHours: '9h 07m', status: 'Present' },
-  { id: 'ATT-012', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-11', checkIn: '09:02 AM', checkOut: '06:00 PM', workingHours: '8h 58m', status: 'Present' },
-  { id: 'ATT-013', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-10', checkIn: '09:35 AM', checkOut: '06:30 PM', workingHours: '8h 55m', status: 'Late' },
-  { id: 'ATT-014', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-09', checkIn: '09:00 AM', checkOut: '06:00 PM', workingHours: '9h 00m', status: 'Present' }
+  { id: 'ATT-011', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-12', status: 'Present' },
+  { id: 'ATT-012', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-11', status: 'Present' },
+  { id: 'ATT-013', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-10', status: 'Late' },
+  { id: 'ATT-014', employeeId: 'EMP002', employeeName: 'Sarah Johnson', department: 'Product Design', date: '2026-11-09', status: 'Present' }
 ];
 
 export const INITIAL_DOCUMENTS: DocumentItem[] = [
